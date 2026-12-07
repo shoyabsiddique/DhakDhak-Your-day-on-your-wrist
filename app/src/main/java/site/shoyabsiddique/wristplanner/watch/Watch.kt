@@ -1,0 +1,236 @@
+package site.shoyabsiddique.wristplanner.watch
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.view.KeyEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import site.shoyabsiddique.wristplanner.data.Metric
+import site.shoyabsiddique.wristplanner.data.Sample
+import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.reminders.Kind
+import site.shoyabsiddique.wristplanner.reminders.millis
+import site.shoyabsiddique.wristplanner.rules.Rules
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** Everything the app asks of the watch. */
+object Watch {
+    private lateinit var context: Context
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    lateinit var client: WatchClient
+        private set
+
+    /** The reading in progress, if any. */
+    val measuring = MutableStateFlow<Metric?>(null)
+
+    /** Why the last reading failed, if it did. */
+    val problem = MutableStateFlow<String?>(null)
+
+    /** One delivery at a time: reminders and rules can come due together. */
+    private val delivering = Mutex()
+    private var ringtone: Ringtone? = null
+    private var alarmVolume = 0
+    private var ringStop: Job? = null
+
+    fun init(app: Context) {
+        context = app
+        client = WatchClient(app, scope)
+        client.onReady = {
+            restore()
+            sync()
+        }
+        scope.launch { client.replies.collect { Protocol.parse(it)?.let(::onReply) } }
+        Rules.start(app, scope)
+    }
+
+    /** Puts back what the watch loses when it powers off. */
+    private suspend fun restore() {
+        if (Store.restoreTime) client.send(Protocol.time(LocalDateTime.now()))
+        pushAlarm()
+        sendVolume()
+    }
+
+    /** Keeps the watch's own alarm on the next Alarm reminder, so it rings without the phone. */
+    suspend fun pushAlarm() {
+        if (!client.connected.value) return
+        val next = if (!Store.restoreAlarms) null else Store.reminders()
+            .filter { it.enabled && it.kind == Kind.Alarm }
+            .mapNotNull { it.next(LocalDateTime.now()) }
+            .minOrNull()
+        // An untouched slot is left as the user set it.
+        if (next == null && !Store.alarmPushed) return
+        if (client.send(Protocol.alarm(next))) Store.alarmPushed = next != null
+    }
+
+    suspend fun sync() {
+        if (!client.connected.value) return
+        client.read(BATTERY)?.firstOrNull()?.let { Store.battery = it.toInt() and 0xFF }
+        client.read(STEPS)?.let(Protocol::steps)?.let { steps ->
+            val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val last = Store.latest(Metric.Steps)
+            if (last == null || last.at < today || last.value != steps) Store.record(Metric.Steps, steps)
+        }
+        importHeartHistory()
+        Store.lastSync = System.currentTimeMillis()
+        // On its own, because a rule may ring the watch and wait.
+        scope.launch { Rules.afterSync() }
+    }
+
+    /** Copies in the heart rate readings the watch takes on its own, without its screen. */
+    private suspend fun importHeartHistory() = coroutineScope {
+        if (measuring.value != null) return@coroutineScope
+        val parts = mutableMapOf<Int, List<Int>>()
+        // Listening starts before the request so the first part is not missed.
+        val answer = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(8_000) {
+                client.replies.mapNotNull(Protocol::parse)
+                    .filter { it.command == Protocol.CMD_HEART_HISTORY && it.payload.isNotEmpty() }
+                    .first {
+                        parts[it.payload[0]] = it.payload.drop(1)
+                        parts.size == Protocol.HEART_HISTORY_PARTS
+                    }
+            }
+        }
+        if (client.send(Protocol.heartHistory())) answer.await() else answer.cancel()
+        val readings = Protocol.heartReadings(parts, LocalDateTime.now())
+        Store.recordMissing(Metric.HeartRate, readings.map { (time, value) -> Sample(time.millis(), value) })
+    }
+
+    fun syncNow() = scope.launch {
+        restore()
+        sync()
+    }
+
+    fun refreshAlarm() = scope.launch { pushAlarm() }
+
+    fun find() = scope.launch { client.send(Protocol.findWatch()) }
+
+    /**
+     * The text always goes first: a message sent while the watch is ringing is lost or garbled.
+     * Urgent reminders ring once the text has had time to arrive.
+     */
+    suspend fun deliver(text: String, urgent: Boolean): Boolean = delivering.withLock {
+        // The watch drops messages while it is taking a reading, so wait for it to finish.
+        if (measuring.value != null) {
+            withTimeoutOrNull(90_000) { measuring.first { it == null } }
+            delay(3_000)
+        }
+        val sent = client.send(Protocol.message(text))
+        if (urgent && sent) {
+            delay(1_500)
+            client.send(Protocol.findWatch())
+            // Anything sent while it rings would be lost, so the next reminder waits.
+            delay(15_000)
+        }
+        sent
+    }
+
+    fun sendTest() = scope.launch { client.send(Protocol.message("Wrist Planner is connected")) }
+
+    fun measure(metric: Metric) = scope.launch {
+        if (measuring.value != null || !client.connected.value) return@launch
+        val command = if (metric == Metric.HeartRate) Protocol.CMD_HEART_RATE else Protocol.CMD_SPO2
+        val range = if (metric == Metric.HeartRate) 30..240 else 60..100
+        measuring.value = metric
+        problem.value = null
+        client.liveHeartRate.value = 0
+        try {
+            fun reading(data: ByteArray) = Protocol.parse(data)
+                ?.takeIf { it.command == command }
+                ?.payload?.firstOrNull()
+                ?.takeIf { it in range }
+            // Listening starts before the command so a quick reply is not missed.
+            // Replies outside the range (such as "still measuring") are waited past.
+            val answer = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeoutOrNull(75_000) { client.replies.mapNotNull(::reading).first() }
+            }
+            if (!client.send(Protocol.measure(command, start = true))) {
+                answer.cancel()
+                problem.value = "Could not reach the watch."
+                return@launch
+            }
+            val value = answer.await()
+                ?: client.liveHeartRate.value.takeIf { metric == Metric.HeartRate && it in range }
+            client.send(Protocol.measure(command, start = false))
+            if (value != null) Store.record(metric, value)
+            else problem.value = "No reading. Wear the watch snugly and keep still."
+        } finally {
+            measuring.value = null
+        }
+    }
+
+    private fun onReply(reply: Protocol.Reply) {
+        val value = reply.payload.firstOrNull() ?: return
+        val audio = context.getSystemService(AudioManager::class.java)
+        when (reply.command) {
+            Protocol.CMD_FIND_PHONE -> if (value == 0) startRinging() else stopRinging()
+            Protocol.CMD_MEDIA -> when (value) {
+                Protocol.MEDIA_PREVIOUS -> press(audio, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                Protocol.MEDIA_NEXT -> press(audio, KeyEvent.KEYCODE_MEDIA_NEXT)
+                Protocol.MEDIA_PLAY_PAUSE -> press(audio, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                Protocol.MEDIA_VOLUME_UP, Protocol.MEDIA_VOLUME_DOWN -> {
+                    val direction =
+                        if (value == Protocol.MEDIA_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+                    audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+                    scope.launch { sendVolume() }
+                }
+            }
+        }
+    }
+
+    private suspend fun sendVolume() {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        client.send(Protocol.volume(audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 16 / max))
+    }
+
+    private fun press(audio: AudioManager, key: Int) {
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+    }
+
+    @Synchronized
+    private fun startRinging() {
+        if (ringtone != null) return
+        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val tone = RingtoneManager.getRingtone(context, sound) ?: return
+        val audio = context.getSystemService(AudioManager::class.java)
+        alarmVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        tone.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+        tone.play()
+        ringtone = tone
+        ringStop = scope.launch {
+            delay(30_000)
+            stopRinging()
+        }
+    }
+
+    @Synchronized
+    private fun stopRinging() {
+        val tone = ringtone ?: return
+        tone.stop()
+        ringtone = null
+        ringStop?.cancel()
+        context.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, alarmVolume, 0)
+    }
+}
