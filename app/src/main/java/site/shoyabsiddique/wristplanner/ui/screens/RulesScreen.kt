@@ -1,5 +1,9 @@
 package site.shoyabsiddique.wristplanner.ui.screens
 
+import site.shoyabsiddique.wristplanner.ui.theme.Fit
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.FilterChipDefaults
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -117,10 +121,9 @@ fun RulesScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Rules", style = MaterialTheme.typography.headlineLarge)
         if (rules.isEmpty()) Text("No rules yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         rules.forEach { rule ->
             AppCard(shape = MaterialTheme.shapes.large, modifier = Modifier.clickable { edit(rule); selected = rule.trigger }) {
@@ -186,7 +189,7 @@ fun RulesScreen() {
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     trigger.options.forEach {
-                        FilterChip(selected = value == it, onClick = { value = it }, label = { Text(it + trigger.unit) })
+                        FilterChip(selected = value == it, onClick = { value = it }, colors = FilterChipDefaults.filterChipColors(containerColor = Fit.Raised, labelColor = Color.White, selectedContainerColor = Fit.Lime, selectedLabelColor = Color.Black), border = null, shape = CircleShape, label = { Text(it + trigger.unit) })
                     }
                 }
             }

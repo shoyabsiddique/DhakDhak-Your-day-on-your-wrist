@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import site.shoyabsiddique.wristplanner.data.Store
 import site.shoyabsiddique.wristplanner.watch.Watch
+import site.shoyabsiddique.wristplanner.widget.Widgets
 
 const val CHANNEL_REMINDERS = "reminders"
 const val CHANNEL_QUIET = "quiet"
@@ -15,6 +16,7 @@ class App : Application() {
         super.onCreate()
         Store.init(this)
         Watch.init(this)
+        Widgets.init(this)
         getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH),

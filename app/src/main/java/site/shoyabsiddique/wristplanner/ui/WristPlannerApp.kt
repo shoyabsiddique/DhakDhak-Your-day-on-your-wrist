@@ -10,27 +10,34 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.ui.screens.ActivityDetailScreen
 import site.shoyabsiddique.wristplanner.ui.screens.AddReminderSheet
+import site.shoyabsiddique.wristplanner.ui.screens.MetricDetailScreen
 import site.shoyabsiddique.wristplanner.ui.screens.FirstLaunchScreen
+import site.shoyabsiddique.wristplanner.ui.screens.GoalsScreen
 import site.shoyabsiddique.wristplanner.ui.screens.HealthScreen
 import site.shoyabsiddique.wristplanner.ui.screens.HrvScreen
 import site.shoyabsiddique.wristplanner.ui.screens.RulesScreen
@@ -38,12 +45,15 @@ import site.shoyabsiddique.wristplanner.ui.screens.ScheduleScreen
 import site.shoyabsiddique.wristplanner.ui.screens.TodayScreen
 import site.shoyabsiddique.wristplanner.ui.screens.WatchSettingsScreen
 import site.shoyabsiddique.wristplanner.ui.screens.WeeklyReportScreen
+import site.shoyabsiddique.wristplanner.ui.screens.WorkoutDetailScreen
+import site.shoyabsiddique.wristplanner.ui.screens.WorkoutScreen
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    Today("Today", Icons.Rounded.Today),
-    Schedule("Schedule", Icons.Rounded.EventRepeat),
-    Health("Health", Icons.Rounded.Favorite),
-    Rules("Rules", Icons.Rounded.Bolt),
+private enum class Tab(val label: String) {
+    Today("Summary"),
+    Workouts("Workouts"),
+    Schedule("Schedule"),
+    Health("Health"),
+    Rules("Rules"),
 }
 
 @Composable
@@ -56,6 +66,10 @@ fun WristPlannerApp() {
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var showHrv by rememberSaveable { mutableStateOf(false) }
     var showReport by rememberSaveable { mutableStateOf(false) }
+    var openWorkout by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openMetric by rememberSaveable { mutableStateOf<String?>(null) }
+    var showActivity by rememberSaveable { mutableStateOf(false) }
+    var showGoals by rememberSaveable { mutableStateOf(false) }
     val watch = rememberWatch()
 
     if (!onboarded) {
@@ -85,45 +99,94 @@ fun WristPlannerApp() {
         return
     }
 
+    val request by Nav.target.collectAsState()
+    LaunchedEffect(request) {
+        val target = request ?: return@LaunchedEffect
+        Nav.target.value = null
+        when {
+            target == "activity" -> showActivity = true
+            target == "goals" -> showGoals = true
+            target == "schedule" -> tab = Tab.Schedule
+            target == "workouts" -> tab = Tab.Workouts
+            target == "add" -> editing = 0
+            target.startsWith("metric:") -> openMetric = target.removePrefix("metric:")
+            target.startsWith("workout:") -> openWorkout = target.removePrefix("workout:").toLongOrNull()
+        }
+    }
+
+    if (showGoals) {
+        BackHandler { showGoals = false }
+        GoalsScreen(onBack = { showGoals = false })
+        return
+    }
+
+    openMetric?.let { name ->
+        BackHandler { openMetric = null }
+        MetricDetailScreen(name, onBack = { openMetric = null })
+        return
+    }
+
+    if (showActivity && openWorkout == null) {
+        BackHandler { showActivity = false }
+        ActivityDetailScreen(onBack = { showActivity = false }, onOpenWorkout = { openWorkout = it }, onGoals = { showGoals = true })
+        return
+    }
+
+    openWorkout?.let { started ->
+        BackHandler { openWorkout = null }
+        WorkoutDetailScreen(started, onBack = { openWorkout = null })
+        return
+    }
+
     BackHandler(enabled = tab != Tab.Today) { tab = Tab.Today }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                Tab.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(item.icon, contentDescription = null) },
-                        label = { Text(item.label) },
-                    )
+    val tabs = listOf(
+        TabItem("Summary") { RingsIcon(it) },
+        TabItem("Workouts") { Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = it, modifier = Modifier.size(26.dp)) },
+        TabItem("Schedule") { Icon(Icons.Rounded.EventRepeat, contentDescription = null, tint = it, modifier = Modifier.size(26.dp)) },
+        TabItem("Health") { Icon(Icons.Rounded.Favorite, contentDescription = null, tint = it, modifier = Modifier.size(26.dp)) },
+        TabItem("Rules") { Icon(Icons.Rounded.Bolt, contentDescription = null, tint = it, modifier = Modifier.size(26.dp)) },
+    )
+
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            Column(Modifier.fillMaxSize()) {
+                ScreenTitle(
+                    title = tab.label,
+                    subtitle = if (tab == Tab.Today) LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMM d")) else null,
+                ) { WatchBubble(watch.connected, Icons.Rounded.Watch) { showSettings = true } }
+                Box(Modifier.weight(1f)) {
+                    when (tab) {
+                        Tab.Today -> TodayScreen(
+                            watch,
+                            onSettings = { showSettings = true },
+                            onActivity = { showActivity = true },
+                            onMetric = { openMetric = it.name },
+                            onSchedule = { tab = Tab.Schedule },
+                        )
+                        Tab.Workouts -> WorkoutScreen(watch.connected, onOpen = { openWorkout = it })
+                        Tab.Schedule -> ScheduleScreen(onAdd = { editing = 0 }, onEdit = { editing = it })
+                        Tab.Health -> HealthScreen(
+                            watch.connected,
+                            onMeasureHrv = { showHrv = true },
+                            onWeeklyReport = { showReport = true },
+                            onGoals = { showGoals = true },
+                        )
+                        Tab.Rules -> RulesScreen()
+                    }
                 }
             }
-        },
-        floatingActionButton = {
-            if (tab == Tab.Today) {
-                FloatingActionButton(
-                    onClick = { editing = 0 },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) { Icon(Icons.Rounded.Add, contentDescription = "Add reminder") }
-            }
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            StatusStrip(watch, onClick = { showSettings = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    Tab.Today -> TodayScreen(watch)
-                    Tab.Schedule -> ScheduleScreen(onAdd = { editing = 0 }, onEdit = { editing = it })
-                    Tab.Health -> HealthScreen(
-                        watch.connected,
-                        onMeasureHrv = { showHrv = true },
-                        onWeeklyReport = { showReport = true },
-                    )
-                    Tab.Rules -> RulesScreen()
+            Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.End) {
+                if (tab == Tab.Today) {
+                    FloatingActionButton(
+                        onClick = { editing = 0 },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(end = 20.dp),
+                    ) { Icon(Icons.Rounded.Add, contentDescription = "Add reminder") }
                 }
+                FloatingTabBar(tabs, Tab.entries.indexOf(tab), { tab = Tab.entries[it] })
             }
         }
     }

@@ -33,7 +33,8 @@
         android:theme="@style/Theme.WristPlanner">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -65,5 +66,58 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".widget.RingsWidget" android:exported="false" android:label="Activity rings">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_rings" />
+        </receiver>
+        <receiver android:name=".widget.StepsHeartWidget" android:exported="false" android:label="Steps and heart rate">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_steps_heart" />
+        </receiver>
+        <receiver android:name=".widget.RestingZonesWidget" android:exported="false" android:label="Resting rate and zones">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_resting_zones" />
+        </receiver>
+        <receiver android:name=".widget.LastWorkoutWidget" android:exported="false" android:label="Last workout">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_last_workout" />
+        </receiver>
+        <receiver android:name=".widget.NextGoalsWidget" android:exported="false" android:label="Next up and goals">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_goals" />
+        </receiver>
+        <receiver android:name=".widget.StepGoalWidget" android:exported="false" android:label="Step goal">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_step_goal" />
+        </receiver>
+        <receiver android:name=".widget.StreakWidget" android:exported="false" android:label="Streak">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_streak" />
+        </receiver>
+        <receiver android:name=".widget.WeeklyStepsWidget" android:exported="false" android:label="Weekly steps">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weekly_steps" />
+        </receiver>
+        <receiver android:name=".widget.HeartLineWidget" android:exported="false" android:label="Heart rate line">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_heart_line" />
+        </receiver>
+        <receiver android:name=".widget.ChecklistWidget" android:exported="false" android:label="Reminder checklist">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_checklist" />
+        </receiver>
+        <receiver android:name=".widget.OxygenWidget" android:exported="false" android:label="Blood oxygen">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_oxygen" />
+        </receiver>
+        <receiver android:name=".widget.VariabilityWidget" android:exported="false" android:label="Variability">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_variability" />
+        </receiver>
+        <receiver android:name=".widget.QuickWidget" android:exported="false" android:label="Quick actions">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick" />
+        </receiver>
+        <receiver android:name=".widget.WidgetActionReceiver" android:exported="false" />
     </application>
 </manifest>

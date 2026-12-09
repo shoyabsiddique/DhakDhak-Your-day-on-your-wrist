@@ -1,5 +1,9 @@
 package site.shoyabsiddique.wristplanner.ui.screens
 
+import site.shoyabsiddique.wristplanner.ui.theme.Fit
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,12 +61,12 @@ fun ScheduleScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Schedule", style = MaterialTheme.typography.headlineLarge)
+                Text("Reminders", style = MaterialTheme.typography.titleLarge)
                 FilledTonalButton(onClick = onAdd) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("Add")
@@ -83,9 +87,15 @@ fun ScheduleScreen(onAdd: () -> Unit, onEdit: (Long) -> Unit) {
         item {
             // Scrolls sideways so the last chip never wraps onto a second line.
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = kind == null, onClick = { kind = null }, label = { Text("All") })
+                FilterChip(selected = kind == null, onClick = { kind = null }, colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Fit.Card, labelColor = Color.White,
+                        selectedContainerColor = Fit.Lime, selectedLabelColor = Color.Black,
+                    ), border = null, shape = CircleShape, label = { Text("All") })
                 Kind.entries.forEach {
-                    FilterChip(selected = kind == it, onClick = { kind = it }, label = { Text(it.plural) })
+                    FilterChip(selected = kind == it, onClick = { kind = it }, colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Fit.Card, labelColor = Color.White,
+                        selectedContainerColor = Fit.Lime, selectedLabelColor = Color.Black,
+                    ), border = null, shape = CircleShape, label = { Text(it.plural) })
                 }
             }
         }

@@ -1,5 +1,9 @@
 package site.shoyabsiddique.wristplanner.ui.screens
 
+import site.shoyabsiddique.wristplanner.ui.theme.Fit
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -127,12 +131,12 @@ fun AddReminderSheet(id: Long, onDismiss: () -> Unit) {
                 Detail("Repeat", result?.repeatText() ?: "–")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Repeats.forEach { (label, days) ->
-                        FilterChip(selected = result?.days == days, onClick = { pickedDays = days }, label = { Text(label) })
+                        FilterChip(selected = result?.days == days, onClick = { pickedDays = days }, colors = FilterChipDefaults.filterChipColors(containerColor = Fit.Raised, labelColor = Color.White, selectedContainerColor = Fit.Lime, selectedLabelColor = Color.Black), border = null, shape = CircleShape, label = { Text(label) })
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Kind.entries.forEach {
-                        FilterChip(selected = kind == it, onClick = { kind = it }, label = { Text(it.label) })
+                        FilterChip(selected = kind == it, onClick = { kind = it }, colors = FilterChipDefaults.filterChipColors(containerColor = Fit.Raised, labelColor = Color.White, selectedContainerColor = Fit.Lime, selectedLabelColor = Color.Black), border = null, shape = CircleShape, label = { Text(it.label) })
                     }
                 }
                 SwitchRow(

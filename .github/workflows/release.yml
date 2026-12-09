@@ -36,7 +36,7 @@ jobs:
 
       - name: Test and build
         env:
-          VERSION_NAME: 0.1.${{ github.run_number }}
+          VERSION_NAME: 0.2.${{ github.run_number }}
         run: |
           export VERSION_CODE=$(( ${{ github.run_number }} + 1 ))
           ./gradlew testDebugUnitTest assembleRelease --console=plain
@@ -44,7 +44,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: 0.1.${{ github.run_number }}
+          VERSION: 0.2.${{ github.run_number }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "wrist-planner-$VERSION.apk"
           gh release create "v$VERSION" "wrist-planner-$VERSION.apk"             --target "$GITHUB_SHA" --title "Wrist Planner $VERSION" --notes "$NOTE" --generate-notes

@@ -13,55 +13,69 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Values come from wrist_planner_design_system.md (dark palette).
+/** The three ring colours, and the lime used for buttons and the selected tab. */
+object Fit {
+    val Red = Color(0xFFFA114F)
+    val Green = Color(0xFF92E82A)
+    val Blue = Color(0xFF1EEAEF)
+    val Lime = Color(0xFFB6F500)
+    val Lavender = Color(0xFF8E8CFF)
+    val LimeDeep = Color(0xFF1A2608)
+    val Card = Color(0xFF1C1C1E)
+    val Raised = Color(0xFF2C2C2E)
+    val Label = Color(0xFF8E8E93)
+}
+
 private val Colors = darkColorScheme(
-    primary = Color(0xFF4FDBC8),
-    onPrimary = Color(0xFF003731),
-    primaryContainer = Color(0xFF14B8A6),
-    onPrimaryContainer = Color(0xFF00423B),
-    secondary = Color(0xFFA0D0C6),
-    onSecondary = Color(0xFF003731),
-    secondaryContainer = Color(0xFF21514A),
-    onSecondaryContainer = Color(0xFF92C2B8),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0E1513),
-    onBackground = Color(0xFFDDE4E1),
-    surface = Color(0xFF0E1513),
-    onSurface = Color(0xFFDDE4E1),
-    surfaceVariant = Color(0xFF3C4947),
-    onSurfaceVariant = Color(0xFFBBCAC6),
-    surfaceContainerLowest = Color(0xFF090F0E),
-    surfaceContainerLow = Color(0xFF161D1B),
-    surfaceContainer = Color(0xFF1A211F),
-    surfaceContainerHigh = Color(0xFF252B2A),
-    surfaceContainerHighest = Color(0xFF2F3634),
-    outline = Color(0xFF859490),
-    outlineVariant = Color(0xFF3C4947),
+    primary = Fit.Lime,
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Fit.LimeDeep,
+    onPrimaryContainer = Fit.Lime,
+    secondary = Fit.Green,
+    onSecondary = Color(0xFF000000),
+    secondaryContainer = Fit.Raised,
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = Fit.Blue,
+    error = Fit.Red,
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFF3A0B17),
+    onErrorContainer = Color(0xFFFFD9E2),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Fit.Raised,
+    onSurfaceVariant = Fit.Label,
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF111112),
+    surfaceContainer = Fit.Card,
+    surfaceContainerHigh = Fit.Raised,
+    surfaceContainerHighest = Color(0xFF3A3A3C),
+    outline = Color(0xFF636366),
+    outlineVariant = Color(0xFF38383A),
 )
 
 private fun style(size: Int, weight: FontWeight, line: Int) =
     TextStyle(fontFamily = FontFamily.SansSerif, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp)
 
 private val Type = Typography(
-    displayMedium = style(32, FontWeight.Bold, 40),
-    headlineLarge = style(28, FontWeight.SemiBold, 36),
+    displayLarge = style(34, FontWeight.Bold, 40),
+    displayMedium = style(32, FontWeight.Bold, 38),
+    headlineLarge = style(28, FontWeight.Bold, 34),
     headlineMedium = style(22, FontWeight.SemiBold, 28),
     titleLarge = style(18, FontWeight.SemiBold, 24),
     titleMedium = style(16, FontWeight.SemiBold, 22),
     bodyLarge = style(16, FontWeight.Normal, 24),
     bodyMedium = style(14, FontWeight.Normal, 20),
     labelLarge = style(14, FontWeight.SemiBold, 20),
-    labelMedium = style(12, FontWeight.SemiBold, 16),
-    labelSmall = style(11, FontWeight.Medium, 14),
+    labelMedium = style(12, FontWeight.Medium, 16),
+    labelSmall = style(10, FontWeight.Medium, 12),
 )
 
 private val Corners = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
 

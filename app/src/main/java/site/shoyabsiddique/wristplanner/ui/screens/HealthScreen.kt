@@ -1,5 +1,7 @@
 package site.shoyabsiddique.wristplanner.ui.screens
 
+import site.shoyabsiddique.wristplanner.ui.theme.Fit
+import site.shoyabsiddique.wristplanner.ui.BigNumber
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -61,7 +64,7 @@ import site.shoyabsiddique.wristplanner.watch.Watch
 import java.time.LocalDate
 
 @Composable
-fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit) {
+fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit, onGoals: () -> Unit = {}) {
     val context = LocalContext.current
     var exported by remember { mutableStateOf<String?>(null) }
     // The system file picker: the user chooses where the PDF goes.
@@ -98,16 +101,24 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
     val colors = MaterialTheme.colorScheme
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Health", style = MaterialTheme.typography.headlineLarge)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ranges.forEachIndexed { index, (label, _) ->
                 SegmentedButton(
                     selected = range == index,
                     onClick = { range = index },
                     shape = SegmentedButtonDefaults.itemShape(index, ranges.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = Color(0xFF3A3A3C),
+                        activeContentColor = Color.White,
+                        inactiveContainerColor = Color(0xFF1C1C1E),
+                        inactiveContentColor = Color(0xFF8E8E93),
+                        activeBorderColor = Color.Transparent,
+                        inactiveBorderColor = Color.Transparent,
+                    ),
+                    icon = {},
                 ) { Text(label) }
             }
         }
@@ -125,14 +136,15 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
             style = MaterialTheme.typography.labelMedium,
             color = colors.onSurfaceVariant,
         )
+        ZonesCard(revision, onGoals)
         Reading("SpO2", Metric.SpO2, "%", oxygen, measuring, connected)
         AppCard {
             val latest = variability.lastOrNull()
-            MetricHeader("Heart rate variability", latest?.let { "${it.value} ms" } ?: "–", latest?.let { stamp(it.at) } ?: "No data") {
+            MetricHeader("Heart rate variability", latest?.value?.toString() ?: "–", latest?.let { stamp(it.at) } ?: "No data", unit = "ms", color = Fit.Green) {
                 FilledTonalButton(onClick = onMeasureHrv) { Text("Measure") }
             }
             if (variability.size > 1) {
-                LineChart(variability.map { it.value.toFloat() })
+                LineChart(variability.map { it.value.toFloat() }, Fit.Green)
                 Spacer(Modifier.height(8.dp))
             }
             Text(
@@ -143,13 +155,14 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
         }
         AppCard {
             val latest = steps.lastOrNull()
-            MetricHeader("Steps", latest?.let { "%,d".format(it.value) } ?: "–", latest?.let { stamp(it.at) } ?: "No data") {
+            MetricHeader("Steps", latest?.let { "%,d".format(it.value) } ?: "–", latest?.let { stamp(it.at) } ?: "No data", color = Fit.Lavender) {
                 IconBubble(Icons.AutoMirrored.Rounded.DirectionsWalk)
             }
             if (steps.size > 1) BarChart(steps.map { it.value.toFloat() })
         }
         // Sleep is left out: the watch has not returned any sleep records.
         ReportRow(Icons.Rounded.Summarize, "Weekly report", onWeeklyReport)
+        ReportRow(Icons.Rounded.Summarize, "Goals and heart zones", onGoals)
         ReportRow(Icons.Rounded.PictureAsPdf, "Export for doctor (PDF)") {
             export.launch("health-${LocalDate.now()}.pdf")
         }
@@ -162,14 +175,15 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
 private fun Reading(title: String, metric: Metric, unit: String, samples: List<Sample>, measuring: Metric?, connected: Boolean) {
     val latest = samples.lastOrNull()
     val suffix = if (unit == "%") unit else " $unit"
+    val tone = if (metric == Metric.HeartRate) Fit.Red else Fit.Blue
     AppCard {
-        MetricHeader(title, latest?.let { "${it.value}$suffix" } ?: "–", latest?.let { stamp(it.at) } ?: "No data") {
+        MetricHeader(title, latest?.value?.toString() ?: "–", latest?.let { stamp(it.at) } ?: "No data", unit = unit, color = tone) {
             FilledTonalButton(onClick = { Watch.measure(metric) }, enabled = connected && measuring == null) {
                 Text(if (measuring == metric) "Measuring…" else "Measure now")
             }
         }
         if (samples.size > 1) {
-            LineChart(samples.map { it.value.toFloat() })
+            LineChart(samples.map { it.value.toFloat() }, tone)
             Spacer(Modifier.height(8.dp))
             Text(
                 "Range ${samples.minOf { it.value }}–${samples.maxOf { it.value }}$suffix · ${samples.size} readings",
@@ -181,11 +195,11 @@ private fun Reading(title: String, metric: Metric, unit: String, samples: List<S
 }
 
 @Composable
-private fun MetricHeader(title: String, value: String, note: String, trailing: @Composable () -> Unit) {
+private fun MetricHeader(title: String, value: String, note: String, unit: String = "", color: Color = Fit.Lime, trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.headlineLarge)
+            BigNumber(value, unit, color, size = 34)
             Text(note, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         trailing()
@@ -194,8 +208,7 @@ private fun MetricHeader(title: String, value: String, note: String, trailing: @
 }
 
 @Composable
-private fun LineChart(values: List<Float>) {
-    val color = MaterialTheme.colorScheme.primary
+private fun LineChart(values: List<Float>, color: Color) {
     Canvas(Modifier.fillMaxWidth().height(80.dp)) {
         val min = values.min()
         val span = (values.max() - min).coerceAtLeast(1f)

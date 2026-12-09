@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_rings">Your three activity rings.</string>
+    <string name="widget_steps_heart">Steps today and the latest heart rate, with an hourly chart.</string>
+    <string name="widget_resting_zones">Resting heart rate and how today splits across heart rate zones.</string>
+    <string name="widget_last_workout">Your latest workout from the watch.</string>
+    <string name="widget_next_goals">The next reminder with step and reminder progress.</string>
+    <string name="widget_step_goal">One ring for your step goal.</string>
+    <string name="widget_streak">Days in a row you reached your step goal.</string>
+    <string name="widget_weekly_steps">Seven days of steps.</string>
+    <string name="widget_heart_line">Heart rate today as a line.</string>
+    <string name="widget_checklist">Today\'s reminders. Tap one to mark it done.</string>
+    <string name="widget_oxygen">Latest blood oxygen reading.</string>
+    <string name="widget_variability">Latest heart rate variability.</string>
+    <string name="widget_quick">Measure, sync, find the watch or add a reminder.</string>
+</resources>

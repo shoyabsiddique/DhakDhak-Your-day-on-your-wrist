@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import site.shoyabsiddique.wristplanner.data.Metric
 import site.shoyabsiddique.wristplanner.data.Sample
 import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.workout.WorkoutProtocol
 import site.shoyabsiddique.wristplanner.reminders.Kind
 import site.shoyabsiddique.wristplanner.reminders.millis
 import site.shoyabsiddique.wristplanner.rules.Rules
@@ -33,6 +34,10 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** Everything the app asks of the watch. */
+private const val WORKOUT_LIST_WAIT = 8_000L
+private const val WORKOUT_PUSH_WAIT = 12_000L
+private const val WORKOUT_ASK_WAIT = 20_000L
+
 object Watch {
     private lateinit var context: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -90,6 +95,7 @@ object Watch {
             if (last == null || last.at < today || last.value != steps) Store.record(Metric.Steps, steps)
         }
         importHeartHistory()
+        importWorkouts()
         Store.lastSync = System.currentTimeMillis()
         // On its own, because a rule may ring the watch and wait.
         scope.launch { Rules.afterSync() }
@@ -113,6 +119,53 @@ object Watch {
         if (client.send(Protocol.heartHistory())) answer.await() else answer.cancel()
         val readings = Protocol.heartReadings(parts, LocalDateTime.now())
         Store.recordMissing(Metric.HeartRate, readings.map { (time, value) -> Sample(time.millis(), value) })
+    }
+
+    /**
+     * Asks for the workout list and keeps any workout not stored yet. The watch also sends each one's
+     * details and heart readings on its own, but slowly, so a missing one is asked for by its slot.
+     * Returns how many new workouts were saved.
+     */
+    suspend fun importWorkouts(): Int = coroutineScope {
+        if (measuring.value != null) return@coroutineScope 0
+        val infos = mutableMapOf<Int, WorkoutProtocol.Info>()
+        val hearts = mutableMapOf<Int, MutableMap<Int, List<Int>>>()
+        var entries: List<WorkoutProtocol.Entry>? = null
+        val listener = launch(start = CoroutineStart.UNDISPATCHED) {
+            client.replies.mapNotNull(Protocol::parse).filter { it.command == WorkoutProtocol.COMMAND }.collect { reply ->
+                WorkoutProtocol.list(reply.payload)?.let { entries = it }
+                WorkoutProtocol.info(reply.payload)?.let { infos[it.id] = it }
+                WorkoutProtocol.heart(reply.payload)?.let { page ->
+                    hearts.getOrPut(page.id) { mutableMapOf() }[page.page] = page.values
+                    // A long workout comes in pages; the reply names the offset to ask for next.
+                    if (!page.last) launch { client.send(Protocol.frame(WorkoutProtocol.COMMAND, WorkoutProtocol.heartRequest(page.id, page.page))) }
+                }
+            }
+        }
+        try {
+            if (!client.send(Protocol.frame(WorkoutProtocol.COMMAND, WorkoutProtocol.listRequest()))) return@coroutineScope 0
+            withTimeoutOrNull(WORKOUT_LIST_WAIT) { while (entries == null) delay(200) } ?: return@coroutineScope 0
+            val wanted = entries.orEmpty().filter { !Store.hasWorkout(WorkoutProtocol.realMillis(it.rawStart)) }
+            // Most of the time the watch has already sent these; only ask for what is still missing.
+            withTimeoutOrNull(WORKOUT_PUSH_WAIT) {
+                while (wanted.any { it.id !in infos || hearts[it.id]?.get(0xFFFF) == null }) delay(300)
+            }
+            for (entry in wanted.filter { it.id !in infos }) {
+                client.send(Protocol.frame(WorkoutProtocol.COMMAND, WorkoutProtocol.infoRequest(entry.id)))
+                withTimeoutOrNull(WORKOUT_ASK_WAIT) { while (entry.id !in infos) delay(300) }
+            }
+            var saved = 0
+            wanted.forEach { entry ->
+                val info = infos[entry.id]?.takeIf { it.rawStart == entry.rawStart } ?: return@forEach
+                // Pages of a long workout are numbered; the last is 0xFFFF. Only the last page is needed for short ones.
+                val pages = hearts[entry.id].orEmpty().toSortedMap { a, b -> (if (a == 0xFFFF) Int.MAX_VALUE else a).compareTo(if (b == 0xFFFF) Int.MAX_VALUE else b) }
+                Store.saveWorkout(WorkoutProtocol.workout(info, pages.values.flatten()))
+                saved++
+            }
+            saved
+        } finally {
+            listener.cancel()
+        }
     }
 
     fun syncNow() = scope.launch {

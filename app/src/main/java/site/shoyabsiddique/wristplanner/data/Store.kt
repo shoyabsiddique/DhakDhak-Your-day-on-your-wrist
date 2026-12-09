@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import site.shoyabsiddique.wristplanner.reminders.Kind
 import site.shoyabsiddique.wristplanner.reminders.Reminder
+import site.shoyabsiddique.wristplanner.workout.Workout
 import java.time.LocalDate
 
 /** Hrv is measured by the phone camera, not the watch; its value is RMSSD in ms. */
@@ -30,7 +31,7 @@ object Store {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        helper = object : SQLiteOpenHelper(context, "wrist.db", null, 1) {
+        helper = object : SQLiteOpenHelper(context, "wrist.db", null, 2) {
             override fun onCreate(db: SQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, " +
@@ -42,11 +43,19 @@ object Store {
                         "PRIMARY KEY (reminder, at))",
                 )
                 db.execSQL("CREATE TABLE samples (metric TEXT, at INTEGER, value INTEGER)")
+                createWorkouts(db)
             }
 
-            override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+            override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+                if (from < 2) createWorkouts(db)
+            }
         }
     }
+
+    private fun createWorkouts(db: SQLiteDatabase) = db.execSQL(
+        "CREATE TABLE IF NOT EXISTS workouts (start INTEGER PRIMARY KEY, finish INTEGER, type INTEGER, seconds INTEGER, " +
+            "steps INTEGER, distance INTEGER, calories INTEGER, heart INTEGER, readings TEXT)",
+    )
 
     private fun changed() = revision.update { it + 1 }
 
@@ -143,6 +152,35 @@ object Store {
         if (added > 0) changed()
     }
 
+    /** Newest first. */
+    fun workouts(): List<Workout> = query("SELECT * FROM workouts ORDER BY start DESC") {
+        Workout(
+            startedAt = it.getLong(0), endedAt = it.getLong(1), type = it.getInt(2), seconds = it.getInt(3),
+            steps = it.getInt(4), distance = it.getInt(5), calories = it.getInt(6), averageHeart = it.getInt(7),
+            heart = it.getString(8).split(",").filter { value -> value.isNotEmpty() }.map { value -> value.toInt() },
+        )
+    }
+
+    fun hasWorkout(startedAt: Long): Boolean =
+        query("SELECT 1 FROM workouts WHERE start = ?", startedAt) { true }.isNotEmpty()
+
+    /** A workout is keyed by its start time, so syncing the same one twice changes nothing. */
+    fun saveWorkout(workout: Workout) {
+        val values = ContentValues().apply {
+            put("start", workout.startedAt)
+            put("finish", workout.endedAt)
+            put("type", workout.type)
+            put("seconds", workout.seconds)
+            put("steps", workout.steps)
+            put("distance", workout.distance)
+            put("calories", workout.calories)
+            put("heart", workout.averageHeart)
+            put("readings", workout.heart.joinToString(","))
+        }
+        helper.writableDatabase.insertWithOnConflict("workouts", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        changed()
+    }
+
     fun samples(metric: Metric, since: Long): List<Sample> =
         query("SELECT at, value FROM samples WHERE metric = ? AND at >= ? ORDER BY at", metric.name, since) {
             Sample(it.getLong(0), it.getInt(1))
@@ -173,6 +211,18 @@ object Store {
     var lastSync: Long
         get() = prefs.getLong("lastSync", 0)
         set(value) = edit { putLong("lastSync", value) }
+    var stepGoal: Int
+        get() = prefs.getInt("stepGoal", 8_000)
+        set(value) = edit { putInt("stepGoal", value) }
+
+    var readingGoal: Int
+        get() = prefs.getInt("readingGoal", 12)
+        set(value) = edit { putInt("readingGoal", value) }
+
+    var maxHeartRate: Int
+        get() = prefs.getInt("maxHeartRate", 190)
+        set(value) = edit { putInt("maxHeartRate", value) }
+
     var restoreTime: Boolean
         get() = prefs.getBoolean("restoreTime", true)
         set(value) = edit { putBoolean("restoreTime", value) }
