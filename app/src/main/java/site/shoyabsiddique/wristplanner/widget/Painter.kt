@@ -177,6 +177,7 @@ class Painter(private val density: Float) {
             val pct = Math.round(d.shares[i] * 100)
             if (pct == 0) return@forEachIndexed
             val label = "${z.label} $pct%"
+            if (lx + 10f + measure(label, 11f, false) > x + width) return@forEachIndexed
             paint.reset(); paint.isAntiAlias = true; paint.color = zoneInk(z)
             c.drawCircle(lx + 3.5f, y + 20f, 3.5f, paint)
             text(label, lx + 10f, y + 24f, 11f, LABEL)
@@ -207,10 +208,13 @@ class Painter(private val density: Float) {
             add(Triple("Energy", wk.calories.toString(), "kcal"))
             if (wk.averageHeart > 0) add(Triple("Avg HR", wk.averageHeart.toString(), ""))
         }
-        val labelSize = 11f; val numSize = 22f
-        val widths = stats.map { (label, value, unit) ->
-            max(measure(label, labelSize, false), measure(value, numSize, true) + if (unit.isEmpty()) 0f else 3f + measure(unit.uppercase(), numSize * 0.46f, true))
+        val labelSize = 11f
+        fun widthsAt(size: Float) = stats.map { (label, value, unit) ->
+            max(measure(label, labelSize, false), measure(value, size, true) + if (unit.isEmpty()) 0f else 3f + measure(unit.uppercase(), size * 0.46f, true))
         }
+        var numSize = 22f
+        while (numSize > 14f && widthsAt(numSize).sum() + 6f * (stats.size - 1) > w - 32f) numSize -= 1f
+        val widths = widthsAt(numSize)
         val gap = ((w - 32f - widths.sum()) / (stats.size - 1).coerceAtLeast(1)).coerceAtLeast(6f)
         var x = 16f
         stats.forEachIndexed { i, (label, value, unit) ->
@@ -227,8 +231,12 @@ class Painter(private val density: Float) {
         card()
         val next = d.next
         text(if (next == null) "NEXT UP" else "NEXT UP · " + localTime(next.shownAt).let { "%02d:%02d".format(it.hour, it.minute) }, 16f, h / 2 - 8f, 11f, LIME)
-        text(next?.reminder?.title ?: "Nothing planned", 16f, h / 2 + 18f, 20f, Color.WHITE, true)
         val bx = w - 126f
+        var title = next?.reminder?.title ?: "Nothing planned"
+        var size = 20f
+        while (size > 14f && measure(title, size, true) > bx - 28f) size -= 1f
+        while (title.length > 3 && measure(title, size, true) > bx - 28f) title = title.dropLast(2).trimEnd() + "…"
+        text(title, 16f, h / 2 + 18f, size, Color.WHITE, true)
         miniBar("Steps", d.ringSteps, "${Math.round(d.ringSteps.coerceAtMost(9.99f) * 100)}%", RED, RED_TRACK, bx, h / 2 - 20f)
         miniBar("Reminders", d.ringReminders, "${d.done}/${d.planned}", GREEN, GREEN_TRACK, bx, h / 2 + 8f)
     }
