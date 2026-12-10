@@ -22,6 +22,9 @@ Not a medical device. Not affiliated with Noise or MoYoung.
 - Resting heart rate and heart rate zones (Rest, Light, Cardio, Hard, Peak) for today
 - Heart rate variability measured with the phone camera
 
+**Sleep**
+- Nights recorded by the watch: time asleep, stage chart (Awake, REM, Light, Deep), 7 day view and a sleep goal
+
 **Schedule and rules**
 - Reminders, alarms and habits delivered to the wrist, with plain-language entry
 - Time and next alarm restored when the watch reconnects
@@ -87,6 +90,7 @@ standard Android debug alias and passwords).
 | Workout list, info and heart rate packets (command `0xB2`) | `workout/Workout.kt` |
 | Storage (SQLite and preferences) | `data/Store.kt` |
 | Resting rate, zones, streaks | `health/Metrics.kt` |
+| Sleep packets (commands `0x32`, `0x33`) | `health/Sleep.kt` |
 | Reminders and plain-language parser | `reminders/` |
 | Notification rules | `rules/` |
 | Screens (Jetpack Compose) | `ui/` |

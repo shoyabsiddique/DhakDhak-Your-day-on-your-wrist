@@ -13,6 +13,10 @@ import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -30,6 +34,7 @@ val HEART_RATE = uuid("2a37")
 val STEPS = uuid("fee1")
 private val WRITE = uuid("fee2")
 private val REPLY = uuid("fee3")
+private val DATA = uuid("fee6")
 private val CCCD = uuid("2902")
 private const val TAG = "WristBLE"
 private const val LOG_LIMIT = 200_000L
@@ -108,6 +113,77 @@ class WatchClient(private val context: Context, private val scope: CoroutineScop
     /** Holds [packets] so the chunks of two messages never interleave. */
     suspend fun send(packet: ByteArray): Boolean = packets.withLock { write(packet) }
 
+    /**
+     * Sends a face background. Returns null on success, otherwise why it failed. Other messages
+     * wait until it is over, so nothing lands in the middle of the transfer.
+     */
+    suspend fun sendBackground(data: ByteArray, progress: (Int) -> Unit = {}): String? = packets.withLock<String?> {
+        // A block does not fit the default packet size; the vendor app also asks for more first.
+        val mtu = operation { it.requestMtu(512) }?.let { size(it) } ?: 0
+        log("packet size $mtu")
+        if (mtu < FaceUpload.BLOCK + 3) return@withLock "The phone and watch did not agree a large enough packet size."
+        coroutineScope<String?> {
+            val events = Channel<FaceUpload.Event>(Channel.UNLIMITED)
+            // Listening starts before the announcement so the first request is not missed.
+            val listener = launch(start = CoroutineStart.UNDISPATCHED) {
+                replies.mapNotNull(Protocol::parse)
+                    .mapNotNull { FaceUpload.event(it.command, it.payload) }
+                    .collect { events.send(it) }
+            }
+            try {
+                if (!write(FaceUpload.start(data.size))) return@coroutineScope "Could not reach the watch."
+                var sent = 0
+                while (true) {
+                    val event = withTimeoutOrNull(20_000) { events.receive() }
+                    if (event == null) {
+                        write(FaceUpload.cancel())
+                        return@coroutineScope "The watch stopped asking after $sent blocks."
+                    }
+                    if (event is FaceUpload.Event.Done) {
+                        val ours = FaceUpload.crc(data)
+                        if (event.crc != ours) {
+                            write(FaceUpload.cancel())
+                            return@coroutineScope "Checksum differs: watch %04x, phone %04x, after %d blocks.".format(event.crc, ours, sent)
+                        }
+                        write(FaceUpload.accept())
+                        log("background accepted, $sent blocks")
+                        return@coroutineScope null
+                    }
+                    val number = (event as FaceUpload.Event.Wants).block
+                    val block = FaceUpload.block(data, number)
+                    if (block == null || !writeData(block)) {
+                        write(FaceUpload.cancel())
+                        return@coroutineScope "Could not send block $number."
+                    }
+                    sent++
+                    progress(minOf(100, sent * 100 * FaceUpload.BLOCK / data.size))
+                }
+                error("the loop only ends by returning")
+            } finally {
+                listener.cancel()
+            }
+        }
+    }
+
+    private fun size(value: ByteArray) = if (value.size == 2) ((value[0].toInt() and 0xFF) shl 8) or (value[1].toInt() and 0xFF) else 0
+
+    private suspend fun writeData(block: ByteArray): Boolean = operation { g -> g.put(DATA, block) } != null
+
+    private fun BluetoothGatt.put(id: UUID, bytes: ByteArray): Boolean {
+        val target = find(id) ?: return false
+        val type = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        return if (Build.VERSION.SDK_INT >= 33) {
+            writeCharacteristic(target, bytes, type) == BluetoothGatt.GATT_SUCCESS
+        } else {
+            @Suppress("DEPRECATION")
+            run {
+                target.writeType = type
+                target.value = bytes
+                writeCharacteristic(target)
+            }
+        }
+    }
+
     private suspend fun write(packet: ByteArray): Boolean {
         // Message text can be a private message or a one-time code, so only its size is logged.
         val private = packet.size > 4 && packet[4] == 0x41.toByte()
@@ -117,20 +193,7 @@ class WatchClient(private val context: Context, private val scope: CoroutineScop
 
     private suspend fun writeChunk(chunk: ByteArray, private: Boolean): Boolean {
         if (!private) log("tx ${chunk.hex()}")
-        val sent = operation { g ->
-            val target = g.find(WRITE) ?: return@operation false
-            val type = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            if (Build.VERSION.SDK_INT >= 33) {
-                g.writeCharacteristic(target, chunk, type) == BluetoothGatt.GATT_SUCCESS
-            } else {
-                @Suppress("DEPRECATION")
-                run {
-                    target.writeType = type
-                    target.value = chunk
-                    g.writeCharacteristic(target)
-                }
-            }
-        } != null
+        val sent = operation { g -> g.put(WRITE, chunk) } != null
         if (!sent) log("tx failed")
         return sent
     }
@@ -204,6 +267,9 @@ class WatchClient(private val context: Context, private val scope: CoroutineScop
                 onReady()
             }
         }
+
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) =
+            finish(status, byteArrayOf((mtu shr 8).toByte(), mtu.toByte()))
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) = finish(status)
 

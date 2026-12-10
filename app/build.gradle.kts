@@ -13,8 +13,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // The release workflow numbers its builds; local builds stay at 1.
-        versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 2
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
+        versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 3
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
     }
 
     signingConfigs {

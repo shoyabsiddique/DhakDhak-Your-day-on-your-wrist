@@ -64,7 +64,7 @@ import site.shoyabsiddique.wristplanner.watch.Watch
 import java.time.LocalDate
 
 @Composable
-fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit, onGoals: () -> Unit = {}) {
+fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit, onGoals: () -> Unit = {}, onSleep: () -> Unit = {}) {
     val context = LocalContext.current
     var exported by remember { mutableStateOf<String?>(null) }
     // The system file picker: the user chooses where the PDF goes.
@@ -137,6 +137,7 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
             color = colors.onSurfaceVariant,
         )
         ZonesCard(revision, onGoals)
+        SleepCard(revision, onSleep)
         Reading("SpO2", Metric.SpO2, "%", oxygen, measuring, connected)
         AppCard {
             val latest = variability.lastOrNull()

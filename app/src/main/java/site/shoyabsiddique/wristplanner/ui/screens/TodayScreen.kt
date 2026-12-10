@@ -63,6 +63,7 @@ fun TodayScreen(
     onActivity: () -> Unit = {},
     onMetric: (Metric) -> Unit = {},
     onSchedule: () -> Unit = {},
+    onSleep: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val revision by Store.revision.collectAsState()
@@ -149,6 +150,7 @@ fun TodayScreen(
                 ReadingCard("Variability", variability?.let { "${it.value}" } ?: "–", "ms", Fit.Green, variability, Modifier.weight(1f).clip(MaterialTheme.shapes.extraLarge).clickable { onMetric(Metric.Hrv) })
             }
         }
+        item { SleepCard(revision, onSleep) }
         item {
             AppCard(modifier = Modifier.clip(MaterialTheme.shapes.extraLarge).clickable { onSchedule() }, color = colors.primaryContainer, padding = 18) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

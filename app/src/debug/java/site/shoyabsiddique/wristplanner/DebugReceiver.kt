@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -13,6 +14,7 @@ import site.shoyabsiddique.wristplanner.data.Sample
 import site.shoyabsiddique.wristplanner.health.Zone
 import site.shoyabsiddique.wristplanner.reminders.Entry
 import site.shoyabsiddique.wristplanner.reminders.Reminder
+import site.shoyabsiddique.wristplanner.watch.FaceUpload
 import site.shoyabsiddique.wristplanner.watch.Watch
 import site.shoyabsiddique.wristplanner.widget.Task
 import site.shoyabsiddique.wristplanner.workout.Workout
@@ -26,6 +28,7 @@ import java.io.File
 /**
  * Debug builds only, driven from a computer:
  *   --es hex feea100561      sends a raw packet to the watch
+ *   --es face sunset.bin     sends that file, from the app's files folder, as the face background
  *   --es dump all            draws every widget to files/widget_<Kind>.png
  *   --es dump sample         the same from made-up data, for the README, to files/sample_<Kind>.png
  *   --es pin Rings           asks the launcher to pin that widget
@@ -34,9 +37,25 @@ class DebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         intent.getStringExtra("dump")?.let { dump(context, it == "sample"); return }
         intent.getStringExtra("pin")?.let { pin(context, it); return }
+        intent.getStringExtra("face")?.let { face(context, it); return }
         val hex = intent.getStringExtra("hex") ?: return
         val packet = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         CoroutineScope(Dispatchers.Default).launch { Watch.client.send(packet) }
+    }
+
+    private fun face(context: Context, name: String) {
+        val data = File(context.filesDir, name).readBytes()
+        require(data.size == FaceUpload.SIZE) { "expected ${FaceUpload.SIZE} bytes, got ${data.size}" }
+        CoroutineScope(Dispatchers.Default).launch {
+            var shown = -10
+            val problem = Watch.client.sendBackground(data) { percent ->
+                if (percent >= shown + 10) {
+                    shown = percent
+                    Log.i("WristFace", "$percent%")
+                }
+            }
+            Log.i("WristFace", problem ?: "done")
+        }
     }
 
     private fun dump(context: Context, sample: Boolean) {

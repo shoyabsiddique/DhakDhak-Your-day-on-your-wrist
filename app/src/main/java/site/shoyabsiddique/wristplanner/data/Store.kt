@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import site.shoyabsiddique.wristplanner.reminders.Kind
 import site.shoyabsiddique.wristplanner.reminders.Reminder
+import site.shoyabsiddique.wristplanner.health.Night
+import site.shoyabsiddique.wristplanner.health.Sleep
 import site.shoyabsiddique.wristplanner.workout.Workout
 import java.time.LocalDate
 
@@ -31,7 +33,7 @@ object Store {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        helper = object : SQLiteOpenHelper(context, "wrist.db", null, 2) {
+        helper = object : SQLiteOpenHelper(context, "wrist.db", null, 3) {
             override fun onCreate(db: SQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, " +
@@ -44,10 +46,12 @@ object Store {
                 )
                 db.execSQL("CREATE TABLE samples (metric TEXT, at INTEGER, value INTEGER)")
                 createWorkouts(db)
+                createSleep(db)
             }
 
             override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
                 if (from < 2) createWorkouts(db)
+                if (from < 3) createSleep(db)
             }
         }
     }
@@ -57,7 +61,35 @@ object Store {
             "steps INTEGER, distance INTEGER, calories INTEGER, heart INTEGER, readings TEXT)",
     )
 
+    private fun createSleep(db: SQLiteDatabase) =
+        db.execSQL("CREATE TABLE IF NOT EXISTS sleep (day INTEGER PRIMARY KEY, marks TEXT)")
+
     private fun changed() = revision.update { it + 1 }
+
+    /** Newest first. */
+    fun nights(): List<Night> = query("SELECT * FROM sleep ORDER BY day DESC") { row ->
+        val marks = Sleep.marks(row.getString(1).split(",").map { it.toInt() })
+        marks?.let { Sleep.night(LocalDate.ofEpochDay(row.getLong(0)), it) }
+    }.filterNotNull()
+
+    fun hasNight(date: LocalDate): Boolean =
+        query("SELECT 1 FROM sleep WHERE day = ?", date.toEpochDay()) { true }.isNotEmpty()
+
+    /**
+     * Keeps a night as the watch sent it. The same bytes already stored under another day are
+     * not saved again, because the watch moves its day on at an hour that is only assumed here.
+     */
+    @Synchronized
+    fun saveNight(date: LocalDate, bytes: List<Int>) {
+        val text = bytes.joinToString(",")
+        if (query("SELECT 1 FROM sleep WHERE marks = ?", text) { true }.isNotEmpty()) return
+        val values = ContentValues().apply {
+            put("day", date.toEpochDay())
+            put("marks", text)
+        }
+        helper.writableDatabase.insertWithOnConflict("sleep", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        changed()
+    }
 
     private fun <T> query(sql: String, vararg args: Any, row: (Cursor) -> T): List<T> =
         helper.readableDatabase.rawQuery(sql, args.map { it.toString() }.toTypedArray()).use { cursor ->
@@ -218,6 +250,11 @@ object Store {
     var readingGoal: Int
         get() = prefs.getInt("readingGoal", 12)
         set(value) = edit { putInt("readingGoal", value) }
+
+    /** Hours of sleep to aim for. */
+    var sleepGoal: Int
+        get() = prefs.getInt("sleepGoal", 8)
+        set(value) = edit { putInt("sleepGoal", value) }
 
     var maxHeartRate: Int
         get() = prefs.getInt("maxHeartRate", 190)

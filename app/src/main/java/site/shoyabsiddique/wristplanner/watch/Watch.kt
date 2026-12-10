@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import site.shoyabsiddique.wristplanner.data.Metric
 import site.shoyabsiddique.wristplanner.data.Sample
 import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.health.Sleep
 import site.shoyabsiddique.wristplanner.workout.WorkoutProtocol
 import site.shoyabsiddique.wristplanner.reminders.Kind
 import site.shoyabsiddique.wristplanner.reminders.millis
@@ -96,6 +97,7 @@ object Watch {
         }
         importHeartHistory()
         importWorkouts()
+        importSleep()
         Store.lastSync = System.currentTimeMillis()
         // On its own, because a rule may ring the watch and wait.
         scope.launch { Rules.afterSync() }
@@ -119,6 +121,35 @@ object Watch {
         if (client.send(Protocol.heartHistory())) answer.await() else answer.cancel()
         val readings = Protocol.heartReadings(parts, LocalDateTime.now())
         Store.recordMissing(Metric.HeartRate, readings.map { (time, value) -> Sample(time.millis(), value) })
+    }
+
+    /**
+     * Last night, plus the two before it if they are not stored yet. Last night is asked for every
+     * time, because it grows while the sleeper is still asleep.
+     */
+    private suspend fun importSleep() = coroutineScope {
+        if (measuring.value != null) return@coroutineScope
+        for (nightsAgo in 0..2) {
+            val now = LocalDateTime.now()
+            if (nightsAgo > 0 && Store.hasNight(now.toLocalDate().minusDays(nightsAgo.toLong()))) continue
+            // Past nights are asked for by 3 and 4, and the reply repeats that number first.
+            val which = if (nightsAgo == 0) emptyList() else listOf(2 + nightsAgo)
+            val command = if (nightsAgo == 0) Protocol.CMD_SLEEP else Protocol.CMD_PAST_SLEEP
+            val answer = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeoutOrNull(8_000) {
+                    client.replies.mapNotNull(Protocol::parse)
+                        .first { it.command == command && it.payload.take(which.size) == which }
+                }
+            }
+            if (!client.send(Protocol.frame(command, which.map { it.toByte() }.toByteArray()))) {
+                answer.cancel()
+                return@coroutineScope
+            }
+            val bytes = answer.await()?.payload?.drop(which.size) ?: continue
+            val marks = Sleep.marks(bytes) ?: continue
+            if (Sleep.night(now.toLocalDate(), marks) == null) continue
+            Store.saveNight(Sleep.wakeDate(marks, nightsAgo, now), bytes)
+        }
     }
 
     /**

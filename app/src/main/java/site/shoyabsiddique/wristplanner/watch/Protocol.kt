@@ -10,6 +10,8 @@ import java.time.ZoneOffset
 object Protocol {
     const val CMD_ALARM = 0x11
     const val CMD_TIME = 0x31
+    const val CMD_SLEEP = 0x32
+    const val CMD_PAST_SLEEP = 0x33
     const val CMD_HEART_HISTORY = 0x35
     const val CMD_MESSAGE = 0x41
     const val CMD_FIND_WATCH = 0x61
@@ -106,6 +108,6 @@ object Protocol {
         if (data.size < 3) null
         else (data[0].toInt() and 0xFF) or ((data[1].toInt() and 0xFF) shl 8) or ((data[2].toInt() and 0xFF) shl 16)
 
-    private fun int32(value: Long) =
+    internal fun int32(value: Long) =
         byteArrayOf((value shr 24).toByte(), (value shr 16).toByte(), (value shr 8).toByte(), value.toByte())
 }

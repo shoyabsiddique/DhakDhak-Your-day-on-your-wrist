@@ -42,6 +42,7 @@ import site.shoyabsiddique.wristplanner.ui.screens.HealthScreen
 import site.shoyabsiddique.wristplanner.ui.screens.HrvScreen
 import site.shoyabsiddique.wristplanner.ui.screens.RulesScreen
 import site.shoyabsiddique.wristplanner.ui.screens.ScheduleScreen
+import site.shoyabsiddique.wristplanner.ui.screens.SleepScreen
 import site.shoyabsiddique.wristplanner.ui.screens.TodayScreen
 import site.shoyabsiddique.wristplanner.ui.screens.WatchSettingsScreen
 import site.shoyabsiddique.wristplanner.ui.screens.WeeklyReportScreen
@@ -70,6 +71,7 @@ fun WristPlannerApp() {
     var openMetric by rememberSaveable { mutableStateOf<String?>(null) }
     var showActivity by rememberSaveable { mutableStateOf(false) }
     var showGoals by rememberSaveable { mutableStateOf(false) }
+    var showSleep by rememberSaveable { mutableStateOf(false) }
     val watch = rememberWatch()
 
     if (!onboarded) {
@@ -106,6 +108,7 @@ fun WristPlannerApp() {
         when {
             target == "activity" -> showActivity = true
             target == "goals" -> showGoals = true
+            target == "sleep" -> showSleep = true
             target == "schedule" -> tab = Tab.Schedule
             target == "workouts" -> tab = Tab.Workouts
             target == "add" -> editing = 0
@@ -117,6 +120,12 @@ fun WristPlannerApp() {
     if (showGoals) {
         BackHandler { showGoals = false }
         GoalsScreen(onBack = { showGoals = false })
+        return
+    }
+
+    if (showSleep) {
+        BackHandler { showSleep = false }
+        SleepScreen(onBack = { showSleep = false })
         return
     }
 
@@ -163,6 +172,7 @@ fun WristPlannerApp() {
                             onActivity = { showActivity = true },
                             onMetric = { openMetric = it.name },
                             onSchedule = { tab = Tab.Schedule },
+                            onSleep = { showSleep = true },
                         )
                         Tab.Workouts -> WorkoutScreen(watch.connected, onOpen = { openWorkout = it })
                         Tab.Schedule -> ScheduleScreen(onAdd = { editing = 0 }, onEdit = { editing = it })
@@ -171,6 +181,7 @@ fun WristPlannerApp() {
                             onMeasureHrv = { showHrv = true },
                             onWeeklyReport = { showReport = true },
                             onGoals = { showGoals = true },
+                            onSleep = { showSleep = true },
                         )
                         Tab.Rules -> RulesScreen()
                     }

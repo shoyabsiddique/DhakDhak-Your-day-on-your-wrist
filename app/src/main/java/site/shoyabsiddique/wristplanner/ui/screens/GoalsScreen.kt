@@ -42,6 +42,7 @@ fun GoalsScreen(onBack: () -> Unit) {
     val steps = remember(revision) { Store.stepGoal }
     val hours = remember(revision) { Store.readingGoal }
     val max = remember(revision) { Store.maxHeartRate }
+    val sleep = remember(revision) { Store.sleepGoal }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp)) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
@@ -54,6 +55,9 @@ fun GoalsScreen(onBack: () -> Unit) {
             Goal("Readings", "Hours with a reading", hours.toString(), "hrs", Fit.Blue, "Closes the inner ring. Counts hours of the day with a heart rate reading.",
                 onLess = { Store.readingGoal = (hours - 1).coerceAtLeast(1); Widgets.refresh() },
                 onMore = { Store.readingGoal = (hours + 1).coerceAtMost(24); Widgets.refresh() })
+            Goal("Sleep", "Time asleep", sleep.toString(), "hrs", Color(0xFF64D2FF), "Compared with each night on the Sleep screen.",
+                onLess = { Store.sleepGoal = (sleep - 1).coerceAtLeast(4) },
+                onMore = { Store.sleepGoal = (sleep + 1).coerceAtMost(12) })
             Goal("Heart rate", "Maximum heart rate", max.toString(), "bpm", Fit.Lime, "Sets the heart rate zones. A common estimate is 220 minus your age.",
                 onLess = { Store.maxHeartRate = (max - 1).coerceAtLeast(120); Widgets.refresh() },
                 onMore = { Store.maxHeartRate = (max + 1).coerceAtMost(220); Widgets.refresh() })
