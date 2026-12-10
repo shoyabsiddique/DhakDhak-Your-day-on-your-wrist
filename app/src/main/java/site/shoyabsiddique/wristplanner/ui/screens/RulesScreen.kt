@@ -3,6 +3,7 @@ package site.shoyabsiddique.wristplanner.ui.screens
 import site.shoyabsiddique.wristplanner.ui.theme.Fit
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChipDefaults
 import android.Manifest
 import android.content.Intent
@@ -111,6 +112,27 @@ fun RulesScreen() {
         onDispose { lifecycle.removeObserver(observer) }
     }
     val notifications = remember(returns) { NotificationWatcher.allowed(context) }
+    var explain by remember { mutableStateOf(false) }
+    if (explain) {
+        AlertDialog(
+            onDismissRequest = { explain = false },
+            title = { Text("Notification access") },
+            text = {
+                Text(
+                    "For this rule, DhakDhak reads incoming notifications to find one-time codes, " +
+                        "messages from the people you name and your alarm. A match is sent to your watch. " +
+                        "Notification text is not saved on the phone or sent anywhere else.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    explain = false
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { explain = false }) { Text("Not now") } },
+        )
+    }
     var calendar by remember(returns) { mutableStateOf(Rules.mayReadCalendar(context)) }
     val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { calendar = it }
 
@@ -134,7 +156,7 @@ fun RulesScreen() {
                     onChange = { Rules.put(rule.copy(enabled = it)) },
                 )
                 if (rule.enabled && rule.trigger.needsNotificationAccess && !notifications) {
-                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
+                    TextButton(onClick = { explain = true }) {
                         Text("Needs notification access · Allow")
                     }
                 }

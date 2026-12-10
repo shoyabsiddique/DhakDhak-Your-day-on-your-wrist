@@ -118,7 +118,7 @@ object Scheduler {
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(context, if (quiet) CHANNEL_QUIET else CHANNEL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(reminder.title)
             .setContentText(if (reminder.urgent) "Urgent reminder" else reminder.kind.label)
             .setContentIntent(open)

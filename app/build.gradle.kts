@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -22,6 +24,17 @@ android {
         getByName("debug") {
             System.getenv("SIGNING_KEYSTORE")?.let { storeFile = file(it) }
         }
+        // The Play Store upload key. keystore.properties stays on this computer, out of git.
+        val upload = rootProject.file("keystore.properties")
+        if (upload.exists()) {
+            val key = Properties().apply { upload.inputStream().use { load(it) } }
+            create("upload") {
+                storeFile = file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -32,6 +45,12 @@ android {
             // Signed with this computer's debug key so it installs over the test build and
             // keeps its data. A store release would need a key of its own.
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // The Play Store bundle: ./gradlew bundlePlay. Unsigned until there is an upload key.
+        create("play") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.findByName("upload")
+            matchingFallbacks += "release"
         }
     }
 
