@@ -46,5 +46,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: 0.2.${{ github.run_number }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "wrist-planner-$VERSION.apk"
-          gh release create "v$VERSION" "wrist-planner-$VERSION.apk"             --target "$GITHUB_SHA" --title "Wrist Planner $VERSION" --notes "$NOTE" --generate-notes
+          cp app/build/outputs/apk/release/app-release.apk "dhakdhak-$VERSION.apk"
+          gh release create "v$VERSION" "dhakdhak-$VERSION.apk"             --target "$GITHUB_SHA" --title "DhakDhak $VERSION" --notes "$NOTE" --generate-notes

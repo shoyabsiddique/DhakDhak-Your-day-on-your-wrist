@@ -228,7 +228,7 @@ object Watch {
         sent
     }
 
-    fun sendTest() = scope.launch { client.send(Protocol.message("Wrist Planner is connected")) }
+    fun sendTest() = scope.launch { client.send(Protocol.message("DhakDhak is connected")) }
 
     fun measure(metric: Metric) = scope.launch {
         if (measuring.value != null || !client.connected.value) return@launch

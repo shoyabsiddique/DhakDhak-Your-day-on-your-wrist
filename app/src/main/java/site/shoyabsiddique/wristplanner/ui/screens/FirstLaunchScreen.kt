@@ -140,7 +140,7 @@ fun FirstLaunchScreen(onFinish: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Watch, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
-                Text("Wrist Planner", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                Text("DhakDhak", style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }
             Text("Set up your watch", style = MaterialTheme.typography.displayMedium)
             Text(

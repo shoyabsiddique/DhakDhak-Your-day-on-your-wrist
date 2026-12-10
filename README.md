@@ -1,4 +1,6 @@
-# Wrist Planner
+# DhakDhak
+
+**Your day on your wrist**
 
 An Android app for MoYoung-based Bluetooth smartwatches, built and tested with a Noise watch.
 The phone keeps the master copy of everything, so nothing is lost when the watch runs flat.
@@ -62,7 +64,7 @@ sample data.
 
 <img src="docs/widget-Oxygen.png" width="150" alt="Blood oxygen"> <img src="docs/widget-Variability.png" width="150" alt="Variability">
 
-Long-press the home screen, open Widgets and look under Wrist Planner.
+Long-press the home screen, open Widgets and look under DhakDhak.
 
 ## Install
 
