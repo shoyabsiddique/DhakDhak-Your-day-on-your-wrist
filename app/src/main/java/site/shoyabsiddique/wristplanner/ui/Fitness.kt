@@ -63,6 +63,33 @@ fun ActivityRings(outer: Float, middle: Float, inner: Float, size: Dp, stroke: D
     }
 }
 
+/** One ring with its score in the middle, drawn like the activity rings. */
+@Composable
+fun ScoreRing(share: Float, label: String, color: Color, size: Dp) {
+    val animated = remember { Animatable(0f) }
+    LaunchedEffect(share) { animated.animateTo(share.coerceIn(0f, 1f), tween(900)) }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val width = this.size.width / 9
+            val box = Size(this.size.width - width, this.size.height - width)
+            val corner = Offset(width / 2, width / 2)
+            drawArc(color.copy(alpha = 0.22f), 0f, 360f, false, corner, box, style = Stroke(width))
+            if (animated.value > 0f) {
+                drawArc(color, -90f, 360f * animated.value, false, corner, box, style = Stroke(width, cap = StrokeCap.Round))
+            }
+        }
+        Text(label, style = MaterialTheme.typography.displayLarge, color = Color.White)
+    }
+}
+
+/** A rounded bar filled to [share]. */
+@Composable
+fun ShareBar(share: Float, color: Color) {
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Fit.Raised)) {
+        if (share > 0f) Box(Modifier.fillMaxWidth(share.coerceAtMost(1f)).height(8.dp).clip(CircleShape).background(color))
+    }
+}
+
 /** A value with a small unit beside it, like "6.58 MI". */
 @Composable
 fun BigNumber(value: String, unit: String, color: Color, size: Int = 28) {

@@ -18,8 +18,8 @@ Builds:
     subdir: app
     gradle:
       - yes
-    # The release workflow passes the version in; set the same numbers here.
-    prebuild: sed -i -e 's/toInt() ?: 3$/toInt() ?: 9/' -e 's/"0.2.1"/"0.2.8"/' build.gradle.kts
+    prebuild: sed -i -e '/versionCode = /s/3$/9/' -e '/versionName = /s/0\.2\.1/0.2.8/'
+      build.gradle.kts
 
 AutoUpdateMode: None
 UpdateCheckMode: None

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -64,7 +65,7 @@ import site.shoyabsiddique.wristplanner.watch.Watch
 import java.time.LocalDate
 
 @Composable
-fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit, onGoals: () -> Unit = {}, onSleep: () -> Unit = {}) {
+fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit, onGoals: () -> Unit = {}, onSleep: () -> Unit = {}, onDaily: (DailyPage) -> Unit = {}, scroll: ScrollState = rememberScrollState(), onRecords: (RecordPage) -> Unit = {}) {
     val context = LocalContext.current
     var exported by remember { mutableStateOf<String?>(null) }
     // The system file picker: the user chooses where the PDF goes.
@@ -101,7 +102,7 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
     val colors = MaterialTheme.colorScheme
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -161,6 +162,8 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
             }
             if (steps.size > 1) BarChart(steps.map { it.value.toFloat() })
         }
+        DailyTiles(onDaily)
+        RecordTiles(onRecords)
         // Sleep is left out: the watch has not returned any sleep records.
         ReportRow(Icons.Rounded.Summarize, "Weekly report", onWeeklyReport)
         ReportRow(Icons.Rounded.Summarize, "Goals and heart zones", onGoals)

@@ -12,7 +12,19 @@ import site.shoyabsiddique.wristplanner.reminders.Kind
 import site.shoyabsiddique.wristplanner.reminders.Reminder
 import site.shoyabsiddique.wristplanner.health.Night
 import site.shoyabsiddique.wristplanner.health.Sleep
+import site.shoyabsiddique.wristplanner.health.HealthRecord
+import site.shoyabsiddique.wristplanner.health.LabResult
+import site.shoyabsiddique.wristplanner.strength.Muscle
+import site.shoyabsiddique.wristplanner.strength.Planned
+import site.shoyabsiddique.wristplanner.strength.Routine
+import site.shoyabsiddique.wristplanner.strength.SetLog
+import org.json.JSONArray
+import org.json.JSONObject
 import site.shoyabsiddique.wristplanner.workout.Workout
+import site.shoyabsiddique.wristplanner.workout.Cardio
+import site.shoyabsiddique.wristplanner.workout.Plan
+import site.shoyabsiddique.wristplanner.workout.Slot
+import site.shoyabsiddique.wristplanner.workout.Training
 import java.time.LocalDate
 
 /** Hrv is measured by the phone camera, not the watch; its value is RMSSD in ms. */
@@ -47,6 +59,11 @@ object Store {
                 db.execSQL("CREATE TABLE samples (metric TEXT, at INTEGER, value INTEGER)")
                 createWorkouts(db)
                 createSleep(db)
+            }
+
+            // Added without a new database version, so an older build still opens the same file.
+            override fun onOpen(db: SQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS sets (at INTEGER PRIMARY KEY, exercise TEXT, muscle TEXT, weight REAL, reps INTEGER)")
             }
 
             override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
@@ -222,6 +239,274 @@ object Store {
         query("SELECT at, value FROM samples WHERE metric = ? ORDER BY at DESC LIMIT 1", metric.name) {
             Sample(it.getLong(0), it.getInt(1))
         }.firstOrNull()
+
+    /** Oldest first. */
+    fun sets(since: Long): List<SetLog> = query("SELECT * FROM sets WHERE at >= ? ORDER BY at", since) {
+        SetLog(it.getLong(0), it.getString(1), Muscle.valueOf(it.getString(2)), it.getDouble(3), it.getInt(4))
+    }
+
+    fun logSet(set: SetLog) {
+        val values = ContentValues().apply {
+            put("at", set.at)
+            put("exercise", set.exercise)
+            put("muscle", set.muscle.name)
+            put("weight", set.weight)
+            put("reps", set.reps)
+        }
+        helper.writableDatabase.insertWithOnConflict("sets", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        changed()
+    }
+
+    fun deleteSet(set: SetLog) {
+        helper.writableDatabase.delete("sets", "at = ?", arrayOf("${set.at}"))
+        changed()
+    }
+
+    fun routines(): List<Routine> {
+        val all = JSONArray(prefs.getString("routines", null) ?: "[]")
+        return (0 until all.length()).map { i ->
+            val routine = all.getJSONObject(i)
+            val list = routine.getJSONArray("exercises")
+            Routine(
+                routine.getLong("id"), routine.getString("name"),
+                (0 until list.length()).map { j ->
+                    val e = list.getJSONObject(j)
+                    Planned(e.getString("name"), Muscle.valueOf(e.getString("muscle")), e.getInt("sets"), e.getInt("reps"), e.getDouble("weight"), e.getInt("rest"))
+                },
+            )
+        }
+    }
+
+    fun saveRoutine(routine: Routine) {
+        val others = routines()
+        val all = if (others.any { it.id == routine.id }) others.map { if (it.id == routine.id) routine else it } else others + routine
+        writeRoutines(all)
+    }
+
+    fun deleteRoutine(id: Long) = writeRoutines(routines().filterNot { it.id == id })
+
+    private fun writeRoutines(all: List<Routine>) = edit {
+        val text = JSONArray(all.map { routine ->
+            JSONObject().put("id", routine.id).put("name", routine.name).put("exercises", JSONArray(routine.exercises.map {
+                JSONObject().put("name", it.name).put("muscle", it.muscle.name).put("sets", it.sets)
+                    .put("reps", it.reps).put("weight", it.weight).put("rest", it.rest)
+            }))
+        }).toString()
+        putString("routines", text)
+    }
+
+    /** Habits logged on each day. */
+    fun journal(): Map<LocalDate, Set<String>> {
+        val all = JSONObject(prefs.getString("journal", null) ?: "{}")
+        return all.keys().asSequence().associate { day ->
+            val list = all.getJSONArray(day)
+            LocalDate.ofEpochDay(day.toLong()) to (0 until list.length()).map { list.getString(it) }.toSet()
+        }
+    }
+
+    fun setHabit(date: LocalDate, habit: String, on: Boolean) {
+        val all = journal().toMutableMap()
+        all[date] = all[date].orEmpty().let { if (on) it + habit else it - habit }
+        val json = JSONObject()
+        // A day with nothing ticked is not a journal day.
+        all.filterValues { it.isNotEmpty() }.forEach { (day, habits) -> json.put("${day.toEpochDay()}", JSONArray(habits.toList())) }
+        edit { putString("journal", json.toString()) }
+    }
+
+    private val builtInHabits = listOf("Late meal", "Late caffeine", "Alcohol", "Screen in bed", "Exercise", "Sunlight", "Reading", "Meditation")
+
+    fun habits(): List<String> {
+        val own = JSONArray(prefs.getString("habits", null) ?: "[]")
+        return (builtInHabits + (0 until own.length()).map { own.getString(it) }).distinct()
+    }
+
+    fun addHabit(name: String) = edit { putString("habits", JSONArray(habits() - builtInHabits.toSet() + name).toString()) }
+
+    var cycleOn: Boolean
+        get() = prefs.getBoolean("cycleOn", false)
+        set(value) = edit { putBoolean("cycleOn", value) }
+
+    /** First days of logged periods. */
+    fun periods(): Set<LocalDate> =
+        prefs.getStringSet("periods", emptySet()).orEmpty().map { LocalDate.ofEpochDay(it.toLong()) }.toSet()
+
+    fun setPeriod(date: LocalDate, on: Boolean) {
+        val all = (if (on) periods() + date else periods() - date).map { "${it.toEpochDay()}" }.toSet()
+        edit { putStringSet("periods", all) }
+    }
+
+    /** The interval sessions, starting with the built-in ones until they are changed. */
+    fun cardios(): List<Cardio> {
+        val text = prefs.getString("cardio", null) ?: return Training.presets
+        val all = JSONArray(text)
+        return (0 until all.length()).map { all.getJSONObject(it) }.map {
+            Cardio(it.getLong("id"), it.getString("name"), it.getInt("warmup"), it.getInt("work"), it.getInt("rest"), it.getInt("rounds"), it.getInt("cooldown"))
+        }
+    }
+
+    fun saveCardio(session: Cardio) {
+        val others = cardios()
+        writeCardios(if (others.any { it.id == session.id }) others.map { if (it.id == session.id) session else it } else others + session)
+    }
+
+    fun deleteCardio(id: Long) = writeCardios(cardios().filterNot { it.id == id })
+
+    private fun writeCardios(all: List<Cardio>) = edit {
+        putString("cardio", JSONArray(all.map {
+            JSONObject().put("id", it.id).put("name", it.name).put("warmup", it.warmup).put("work", it.work)
+                .put("rest", it.rest).put("rounds", it.rounds).put("cooldown", it.cooldown)
+        }).toString())
+    }
+
+    /** Finished interval sessions as (session id, when it ended). */
+    fun cardioLog(): List<Pair<Long, Long>> =
+        prefs.getStringSet("cardioLog", emptySet()).orEmpty().map { it.substringBefore(':').toLong() to it.substringAfter(':').toLong() }
+
+    fun logCardio(id: Long, at: Long) {
+        val all = prefs.getStringSet("cardioLog", emptySet()).orEmpty() + "$id:$at"
+        edit { putStringSet("cardioLog", all) }
+    }
+
+    fun plan(): Plan? {
+        val json = JSONObject(prefs.getString("plan", null) ?: return null)
+        val days = json.getJSONObject("days")
+        return Plan(
+            json.getString("name"), LocalDate.ofEpochDay(json.getLong("start")), json.getInt("weeks"),
+            days.keys().asSequence().associate {
+                val slot = days.getJSONObject(it)
+                it.toInt() to Slot(slot.getBoolean("cardio"), slot.getLong("id"))
+            },
+        )
+    }
+
+    fun savePlan(plan: Plan?) = edit {
+        if (plan == null) {
+            remove("plan")
+        } else {
+            val days = JSONObject()
+            plan.days.forEach { (day, slot) -> days.put("$day", JSONObject().put("cardio", slot.cardio).put("id", slot.id)) }
+            putString("plan", JSONObject().put("name", plan.name).put("start", plan.start.toEpochDay()).put("weeks", plan.weeks).put("days", days).toString())
+        }
+    }
+
+    private fun array(key: String): List<JSONObject> {
+        val all = JSONArray(prefs.getString(key, null) ?: "[]")
+        return (0 until all.length()).map { all.getJSONObject(it) }
+    }
+
+    private fun writeArray(key: String, all: List<JSONObject>) = edit { putString(key, JSONArray(all).toString()) }
+
+    fun labs(): List<LabResult> = array("labs").map {
+        LabResult(it.getLong("id"), it.getString("marker"), it.getString("unit"), it.getDouble("value"), LocalDate.ofEpochDay(it.getLong("day")))
+    }
+
+    fun addLab(result: LabResult) = writeArray(
+        "labs",
+        array("labs") + JSONObject().put("id", result.id).put("marker", result.marker).put("unit", result.unit)
+            .put("value", result.value).put("day", result.date.toEpochDay()),
+    )
+
+    fun deleteLab(id: Long) = writeArray("labs", array("labs").filterNot { it.getLong("id") == id })
+
+    fun healthRecords(): List<HealthRecord> = array("records").map {
+        HealthRecord(
+            it.getLong("id"), it.getString("title"), it.getString("note"), LocalDate.ofEpochDay(it.getLong("day")),
+            it.optString("file").ifEmpty { null },
+        )
+    }
+
+    fun addRecord(record: HealthRecord) = writeArray(
+        "records",
+        array("records") + JSONObject().put("id", record.id).put("title", record.title).put("note", record.note)
+            .put("day", record.date.toEpochDay()).put("file", record.file ?: ""),
+    )
+
+    fun deleteRecord(id: Long) = writeArray("records", array("records").filterNot { it.getLong("id") == id })
+
+    var birthYear: Int?
+        get() = prefs.getInt("birthYear", 0).takeIf { it > 0 }
+        set(value) = edit { putInt("birthYear", value ?: 0) }
+
+    private val tables = listOf("reminders", "marks", "samples", "workouts", "sleep", "sets")
+
+    /** Every stored row and setting, for a backup. */
+    fun dump(): JSONObject {
+        val data = JSONObject()
+        tables.forEach { table ->
+            data.put(table, JSONArray(query("SELECT * FROM $table") { row ->
+                val json = JSONObject()
+                for (i in 0 until row.columnCount) {
+                    when (row.getType(i)) {
+                        Cursor.FIELD_TYPE_INTEGER -> json.put(row.getColumnName(i), row.getLong(i))
+                        Cursor.FIELD_TYPE_FLOAT -> json.put(row.getColumnName(i), row.getDouble(i))
+                        Cursor.FIELD_TYPE_STRING -> json.put(row.getColumnName(i), row.getString(i))
+                    }
+                }
+                json
+            }))
+        }
+        val settings = JSONObject()
+        prefs.all.forEach { (key, value) ->
+            val (type, stored) = when (value) {
+                is Boolean -> "b" to value
+                is Int -> "i" to value
+                is Long -> "l" to value
+                is String -> "s" to value
+                is Set<*> -> "set" to JSONArray(value.toList())
+                else -> return@forEach
+            }
+            settings.put(key, JSONObject().put("t", type).put("v", stored))
+        }
+        return JSONObject().put("app", "dhakdhak").put("format", 1).put("tables", data).put("settings", settings)
+    }
+
+    /** Replaces everything with a [dump]. Throws, leaving the stored data alone, when it is not one. */
+    @Synchronized
+    fun load(backup: JSONObject) {
+        require(backup.optString("app") == "dhakdhak" && backup.optInt("format") == 1)
+        val data = backup.getJSONObject("tables")
+        val settings = backup.getJSONObject("settings")
+        val db = helper.writableDatabase
+        db.beginTransaction()
+        try {
+            tables.forEach { table ->
+                db.delete(table, null, null)
+                val rows = data.getJSONArray(table)
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i)
+                    val values = ContentValues()
+                    row.keys().forEach { column ->
+                        when (val value = row.get(column)) {
+                            is Int -> values.put(column, value)
+                            is Long -> values.put(column, value)
+                            is Number -> values.put(column, value.toDouble())
+                            else -> values.put(column, value.toString())
+                        }
+                    }
+                    db.insertOrThrow(table, null, values)
+                }
+            }
+            val editor = prefs.edit().clear()
+            settings.keys().forEach { key ->
+                val entry = settings.getJSONObject(key)
+                when (entry.getString("t")) {
+                    "b" -> editor.putBoolean(key, entry.getBoolean("v"))
+                    "i" -> editor.putInt(key, entry.getInt("v"))
+                    "l" -> editor.putLong(key, entry.getLong("v"))
+                    "s" -> editor.putString(key, entry.getString("v"))
+                    "set" -> entry.getJSONArray("v").let { list ->
+                        editor.putStringSet(key, (0 until list.length()).map { list.getString(it) }.toSet())
+                    }
+                }
+            }
+            // Settings are written last, once every row has gone in.
+            editor.commit()
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        changed()
+    }
 
     private fun edit(block: SharedPreferences.Editor.() -> Unit) {
         prefs.edit().apply(block).apply()

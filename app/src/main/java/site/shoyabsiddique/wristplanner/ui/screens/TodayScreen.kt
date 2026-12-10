@@ -64,6 +64,7 @@ fun TodayScreen(
     onMetric: (Metric) -> Unit = {},
     onSchedule: () -> Unit = {},
     onSleep: () -> Unit = {},
+    onScore: (ScorePage) -> Unit = {},
 ) {
     val context = LocalContext.current
     val revision by Store.revision.collectAsState()
@@ -82,6 +83,7 @@ fun TodayScreen(
     val done = remember(revision, dayStart) {
         Store.marks(dayStart).count { it.status == "done" && it.at >= dayStart && it.at < dayEnd }
     }
+    val scores = rememberScores()
     val colors = MaterialTheme.colorScheme
 
     val stepCount = steps?.value ?: 0
@@ -132,6 +134,9 @@ fun TodayScreen(
                 }
             }
         }
+        item { RecoveryCard(scores) { onScore(ScorePage.Recovery) } }
+        item { StrainStressCards(scores, onStrain = { onScore(ScorePage.Strain) }, onStress = { onScore(ScorePage.Stress) }) }
+        item { EnergyCard(scores) { onScore(ScorePage.Energy) } }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChartCard(

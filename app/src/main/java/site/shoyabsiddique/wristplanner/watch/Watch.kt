@@ -228,6 +228,8 @@ object Watch {
         sent
     }
 
+    fun restOver() = buzz("Rest over. Next set")
+    fun buzz(text: String) = scope.launch { client.send(Protocol.message(text)) }
     fun sendTest() = scope.launch { client.send(Protocol.message("DhakDhak is connected")) }
 
     fun measure(metric: Metric) = scope.launch {

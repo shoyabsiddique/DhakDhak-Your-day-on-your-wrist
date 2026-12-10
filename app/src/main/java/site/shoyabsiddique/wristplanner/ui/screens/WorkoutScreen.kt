@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -84,7 +86,9 @@ fun Workout.whenText(): String {
 }
 
 @Composable
-fun WorkoutScreen(connected: Boolean, onOpen: (Long) -> Unit) {
+fun WorkoutScreen(connected: Boolean, onOpen: (Long) -> Unit, onStart: (Long) -> Unit = {}, onEdit: (Long) -> Unit = {},
+    onPlan: () -> Unit = {}, onCardio: (Long) -> Unit = {}, onEditCardio: (Long) -> Unit = {}, list: LazyListState = rememberLazyListState(),
+) {
     val revision by Store.revision.collectAsState()
     val workouts = remember(revision) { Store.workouts() }
     val scope = rememberCoroutineScope()
@@ -94,6 +98,7 @@ fun WorkoutScreen(connected: Boolean, onOpen: (Long) -> Unit) {
     val week = workouts.filter { it.startedAt >= weekAgo }
 
     LazyColumn(
+        state = list,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 150.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -136,6 +141,9 @@ fun WorkoutScreen(connected: Boolean, onOpen: (Long) -> Unit) {
             val note = result ?: if (!connected) "Connect the watch to read its workouts." else null
             if (note != null) Text(note, style = MaterialTheme.typography.labelMedium, color = Fit.Label, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
         }
+        item { PlanCard(onPlan, onStart, onCardio) }
+        item { StrengthCards(onStart, onEdit) }
+        item { CardioCard(onCardio, onEditCardio) }
         if (workouts.isEmpty()) {
             item {
                 AppCard {

@@ -14,15 +14,21 @@ Not a medical device. Not affiliated with Noise or MoYoung.
 - Activity rings for steps, reminders done and hours with a reading
 - Tap any card for a detail page: day, week and month charts, highlights, recent readings
 - Step goal, reading hours and maximum heart rate are adjustable in Goals
+- Recovery, strain, stress and energy bank scores, each with its own page
 
 **Workouts**
 - Workouts recorded on the watch sync to the phone, with time, distance, energy, steps and average heart rate
 - Detail page with a heart rate chart per workout
+- Strength routines with a rest timer, plate calculator, personal records, progression and muscle freshness
+- Cardio intervals with a buzz on the watch at each change, and weekly training plans
 
 **Health**
 - Heart rate, SpO2 and steps, including the watch's own automatic readings
 - Resting heart rate and heart rate zones (Rest, Light, Cardio, Hard, Peak) for today
 - Heart rate variability measured with the phone camera
+- Vitals against your usual range, a habit journal, optional cycle tracking and a daily timeline
+- Lab results, biological age from blood tests, health records with attached files
+- Backup and restore to a single file (not encrypted)
 
 **Sleep**
 - Nights recorded by the watch: time asleep, stage chart (Awake, REM, Light, Deep), 7 day view and a sleep goal

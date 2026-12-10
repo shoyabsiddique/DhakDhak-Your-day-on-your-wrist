@@ -5,11 +5,16 @@ Plan your day
 - Reminders that repeat the way you need, with quiet hours
 - Rules for one-time codes, important messages, your alarm and calendar
 - Workout history synced from your watch
+- Strength routines, cardio intervals and training plans
 
 See how you are doing
 - Activity rings, goals and streaks
 - Heart rate, blood oxygen, steps and sleep from the watch
 - Heart rate variability estimate using the phone camera
+- Recovery, strain, stress and energy estimates
+- Habit journal, cycle tracking and a daily timeline
+- Lab results, biological age from blood tests and health records
+- Backup and restore to a file you choose
 - Home screen widgets and a PDF report
 
 Private by design

@@ -41,6 +41,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Lets a viewer app open one attached health record. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/record_paths" />
+        </provider>
+
         <service
             android:name=".watch.WatchService"
             android:exported="false"

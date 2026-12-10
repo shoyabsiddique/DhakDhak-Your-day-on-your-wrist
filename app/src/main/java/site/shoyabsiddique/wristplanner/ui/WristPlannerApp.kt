@@ -36,6 +36,20 @@ import site.shoyabsiddique.wristplanner.data.Store
 import site.shoyabsiddique.wristplanner.ui.screens.ActivityDetailScreen
 import site.shoyabsiddique.wristplanner.ui.screens.AddReminderSheet
 import site.shoyabsiddique.wristplanner.ui.screens.MetricDetailScreen
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import site.shoyabsiddique.wristplanner.ui.screens.CardioEditScreen
+import site.shoyabsiddique.wristplanner.ui.screens.CardioRunScreen
+import site.shoyabsiddique.wristplanner.ui.screens.PlanScreen
+import site.shoyabsiddique.wristplanner.ui.screens.RecordPage
+import site.shoyabsiddique.wristplanner.ui.screens.RecordsScreen
+import site.shoyabsiddique.wristplanner.ui.screens.DailyPage
+import site.shoyabsiddique.wristplanner.ui.screens.DailyScreen
+import site.shoyabsiddique.wristplanner.ui.screens.ExerciseScreen
+import site.shoyabsiddique.wristplanner.ui.screens.RoutineScreen
+import site.shoyabsiddique.wristplanner.ui.screens.SessionScreen
+import site.shoyabsiddique.wristplanner.ui.screens.ScorePage
+import site.shoyabsiddique.wristplanner.ui.screens.ScoreScreen
 import site.shoyabsiddique.wristplanner.ui.screens.FirstLaunchScreen
 import site.shoyabsiddique.wristplanner.ui.screens.GoalsScreen
 import site.shoyabsiddique.wristplanner.ui.screens.HealthScreen
@@ -72,7 +86,19 @@ fun WristPlannerApp() {
     var showActivity by rememberSaveable { mutableStateOf(false) }
     var showGoals by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
+    var openScore by rememberSaveable { mutableStateOf<ScorePage?>(null) }
     val watch = rememberWatch()
+    // Held here so Health is where you left it after opening one of its pages.
+    val healthScroll = rememberScrollState()
+    var openRecords by rememberSaveable { mutableStateOf<RecordPage?>(null) }
+    val workoutList = rememberLazyListState()
+    var openPlan by rememberSaveable { mutableStateOf(false) }
+    var runCardio by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editCardio by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openDaily by rememberSaveable { mutableStateOf<DailyPage?>(null) }
+    var runRoutine by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editRoutine by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openExercise by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (!onboarded) {
         FirstLaunchScreen(onFinish = { Store.onboarded = true })
@@ -129,6 +155,60 @@ fun WristPlannerApp() {
         return
     }
 
+    openScore?.let { page ->
+        BackHandler { openScore = null }
+        ScoreScreen(page, onBack = { openScore = null }, onMeasureHrv = { showHrv = true })
+        return
+    }
+
+    openExercise?.let { name ->
+        BackHandler { openExercise = null }
+        ExerciseScreen(name, onBack = { openExercise = null })
+        return
+    }
+
+    runRoutine?.let { id ->
+        BackHandler { runRoutine = null }
+        SessionScreen(id, onBack = { runRoutine = null }, onProgress = { openExercise = it })
+        return
+    }
+
+    runCardio?.let { id ->
+        BackHandler { runCardio = null }
+        CardioRunScreen(id, onBack = { runCardio = null })
+        return
+    }
+
+    editCardio?.let { id ->
+        BackHandler { editCardio = null }
+        CardioEditScreen(id, onBack = { editCardio = null })
+        return
+    }
+
+    if (openPlan) {
+        BackHandler { openPlan = false }
+        PlanScreen(onBack = { openPlan = false })
+        return
+    }
+
+    editRoutine?.let { id ->
+        BackHandler { editRoutine = null }
+        RoutineScreen(id, onBack = { editRoutine = null })
+        return
+    }
+
+    openRecords?.let { page ->
+        BackHandler { openRecords = null }
+        RecordsScreen(page, onBack = { openRecords = null })
+        return
+    }
+
+    openDaily?.let { page ->
+        BackHandler { openDaily = null }
+        DailyScreen(page, onBack = { openDaily = null })
+        return
+    }
+
     openMetric?.let { name ->
         BackHandler { openMetric = null }
         MetricDetailScreen(name, onBack = { openMetric = null })
@@ -173,8 +253,9 @@ fun WristPlannerApp() {
                             onMetric = { openMetric = it.name },
                             onSchedule = { tab = Tab.Schedule },
                             onSleep = { showSleep = true },
+                            onScore = { openScore = it },
                         )
-                        Tab.Workouts -> WorkoutScreen(watch.connected, onOpen = { openWorkout = it })
+                        Tab.Workouts -> WorkoutScreen(watch.connected, onOpen = { openWorkout = it }, onStart = { runRoutine = it }, onEdit = { editRoutine = it }, onPlan = { openPlan = true }, onCardio = { runCardio = it }, onEditCardio = { editCardio = it }, list = workoutList)
                         Tab.Schedule -> ScheduleScreen(onAdd = { editing = 0 }, onEdit = { editing = it })
                         Tab.Health -> HealthScreen(
                             watch.connected,
@@ -182,6 +263,9 @@ fun WristPlannerApp() {
                             onWeeklyReport = { showReport = true },
                             onGoals = { showGoals = true },
                             onSleep = { showSleep = true },
+                            onDaily = { openDaily = it },
+                            scroll = healthScroll,
+                            onRecords = { openRecords = it },
                         )
                         Tab.Rules -> RulesScreen()
                     }
