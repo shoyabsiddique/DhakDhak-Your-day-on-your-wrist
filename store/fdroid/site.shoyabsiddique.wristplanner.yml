@@ -14,7 +14,7 @@ Repo: https://github.com/shoyabsiddique/DhakDhak-Your-day-on-your-wrist.git
 Builds:
   - versionName: 0.2.8
     versionCode: 9
-    commit: REPLACE_WITH_THE_FULL_HASH_OF_TAG_v0.2.8
+    commit: c3860193974e23e67387b42dccdc75b683fca5c9
     subdir: app
     gradle:
       - yes
