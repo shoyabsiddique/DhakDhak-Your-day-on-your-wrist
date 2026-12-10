@@ -1,0 +1,22 @@
+DhakDhak puts your reminders, workouts and health history on your phone and your MoYoung-based
+Bluetooth smartwatch.
+
+Plan your day
+- Reminders that repeat the way you need, with quiet hours
+- Rules for one-time codes, important messages, your alarm and calendar
+- Workout history synced from your watch
+
+See how you are doing
+- Activity rings, goals and streaks
+- Heart rate, blood oxygen, steps and sleep from the watch
+- Heart rate variability estimate using the phone camera
+- Home screen widgets and a PDF report
+
+Private by design
+No account, no ads, no internet access. Your data stays on your phone.
+
+Works with: smartwatches that use the MoYoung Bluetooth protocol. Built and tested with a Noise
+watch; other models may not support every feature.
+
+DhakDhak is not a medical device and is not affiliated with Noise or MoYoung.
+

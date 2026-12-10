@@ -10,3 +10,5 @@ local.properties
 keystore.properties
 *.log
 *.bin
+store/screenshots/
+store/demo.mp4

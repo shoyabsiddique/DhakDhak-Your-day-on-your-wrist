@@ -13,7 +13,7 @@ Bluetooth smartwatch.
 Plan your day
 - Reminders that repeat the way you need, with quiet hours
 - Rules for one-time codes, important messages, your alarm and calendar
-- Workouts with guidance on the watch
+- Workout history synced from your watch
 
 See how you are doing
 - Activity rings, goals and streaks

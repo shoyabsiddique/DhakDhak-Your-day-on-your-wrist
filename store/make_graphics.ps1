@@ -56,4 +56,6 @@ $big = New-Object Drawing.Font 'Segoe UI', 88, ([Drawing.FontStyle]::Bold), ([Dr
 $small = New-Object Drawing.Font 'Segoe UI', 36, ([Drawing.FontStyle]::Regular), ([Drawing.GraphicsUnit]::Pixel)
 $g.DrawString('DhakDhak', $big, [Drawing.Brushes]::White, 400, 150)
 $g.DrawString('Your day on your wrist', $small, (New-Object Drawing.SolidBrush $lime), 408, 268)
-$bmp.Save("$PSScriptRoot\feature-1024x500.png", [Drawing.Imaging.ImageFormat]::Png)
+# Play refuses a banner with an alpha channel.
+$flat = $bmp.Clone((New-Object Drawing.Rectangle 0, 0, 1024, 500), [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+$flat.Save("$PSScriptRoot\feature-1024x500.png", [Drawing.Imaging.ImageFormat]::Png)

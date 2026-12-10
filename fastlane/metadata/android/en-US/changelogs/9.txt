@@ -1,0 +1,8 @@
+First F-Droid release.
+
+• Reminders, alarms, routines and habits with quiet hours
+• Activity rings, goals and streaks
+• Heart rate, blood oxygen, steps and sleep from your watch
+• Workouts, variability readings and PDF reports
+• Rules for one-time codes, important messages and calendar
+• Home screen widgets
