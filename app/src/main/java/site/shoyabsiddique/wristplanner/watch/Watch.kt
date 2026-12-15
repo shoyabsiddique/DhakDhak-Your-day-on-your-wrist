@@ -107,18 +107,25 @@ object Watch {
     private suspend fun importHeartHistory() = coroutineScope {
         if (measuring.value != null) return@coroutineScope
         val parts = mutableMapOf<Int, List<Int>>()
-        // Listening starts before the request so the first part is not missed.
-        val answer = async(start = CoroutineStart.UNDISPATCHED) {
-            withTimeoutOrNull(8_000) {
-                client.replies.mapNotNull(Protocol::parse)
-                    .filter { it.command == Protocol.CMD_HEART_HISTORY && it.payload.isNotEmpty() }
-                    .first {
-                        parts[it.payload[0]] = it.payload.drop(1)
-                        parts.size == Protocol.HEART_HISTORY_PARTS
-                    }
+        // The watch sends the part it is asked for, so each of the four is asked for in turn.
+        for (part in 0 until Protocol.HEART_HISTORY_PARTS) {
+            if (part in parts) continue
+            // Listening starts before the request so the answer is not missed.
+            val answer = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeoutOrNull(5_000) {
+                    client.replies.mapNotNull(Protocol::parse)
+                        .filter { it.command == Protocol.CMD_HEART_HISTORY && it.payload.isNotEmpty() }
+                        .first {
+                            parts[it.payload[0]] = it.payload.drop(1)
+                            part in parts
+                        }
+                }
+            }
+            if (client.send(Protocol.heartHistory(part))) answer.await() else {
+                answer.cancel()
+                return@coroutineScope
             }
         }
-        if (client.send(Protocol.heartHistory())) answer.await() else answer.cancel()
         val readings = Protocol.heartReadings(parts, LocalDateTime.now())
         Store.recordMissing(Metric.HeartRate, readings.map { (time, value) -> Sample(time.millis(), value) })
     }

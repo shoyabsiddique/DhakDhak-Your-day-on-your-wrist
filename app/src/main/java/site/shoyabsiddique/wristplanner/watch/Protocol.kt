@@ -73,8 +73,11 @@ object Protocol {
 
     const val HEART_HISTORY_PARTS = 4
 
-    /** Asks for the readings the watch took by itself, sent back in four parts. */
-    fun heartHistory() = frame(CMD_HEART_HISTORY, byteArrayOf(0))
+    /**
+     * Asks for one of the four parts of the readings the watch took by itself. The watch answers
+     * with the part asked for; some firmware also sends the rest unasked.
+     */
+    fun heartHistory(part: Int = 0) = frame(CMD_HEART_HISTORY, byteArrayOf(part.toByte()))
 
     /**
      * The parts (keyed by index) hold one value per five minutes from midnight, over a rolling
