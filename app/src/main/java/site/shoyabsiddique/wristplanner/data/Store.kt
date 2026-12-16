@@ -427,6 +427,23 @@ object Store {
         get() = prefs.getInt("birthYear", 0).takeIf { it > 0 }
         set(value) = edit { putInt("birthYear", value ?: 0) }
 
+    /** About the person, for the body ages. Weight is kept in tenths of a kilogram. */
+    var male: Boolean?
+        get() = prefs.getInt("male", -1).let { if (it < 0) null else it == 1 }
+        set(value) = edit { putInt("male", if (value == null) -1 else if (value) 1 else 0) }
+
+    var heightCm: Int?
+        get() = prefs.getInt("heightCm", 0).takeIf { it > 0 }
+        set(value) = edit { putInt("heightCm", value ?: 0) }
+
+    var weightTenths: Int?
+        get() = prefs.getInt("weightTenths", 0).takeIf { it > 0 }
+        set(value) = edit { putInt("weightTenths", value ?: 0) }
+
+    var waistCm: Int?
+        get() = prefs.getInt("waistCm", 0).takeIf { it > 0 }
+        set(value) = edit { putInt("waistCm", value ?: 0) }
+
     private val tables = listOf("reminders", "marks", "samples", "workouts", "sleep", "sets")
 
     /** Every stored row and setting, for a backup. */
@@ -535,6 +552,11 @@ object Store {
     var readingGoal: Int
         get() = prefs.getInt("readingGoal", 12)
         set(value) = edit { putInt("readingGoal", value) }
+
+    /** Whether the sleep chart draws heart rate over the stages. */
+    var sleepHeart: Boolean
+        get() = prefs.getBoolean("sleepHeart", false)
+        set(value) = edit { putBoolean("sleepHeart", value) }
 
     /** Hours of sleep to aim for. */
     var sleepGoal: Int

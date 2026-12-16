@@ -19,6 +19,8 @@ data class ScoreInput(
     val sleepGoalHours: Int,
     val maxHeart: Int,
     val zone: ZoneId = ZoneId.systemDefault(),
+    /** Recent nights, so recovery can compare sleeping heart rates. */
+    val nights: List<Night> = emptyList(),
 )
 
 /** A recovery score with the three things it was made from; a part is null when there was nothing to compare. */
@@ -121,6 +123,14 @@ object ScoreMath {
             heartByDay[date].orEmpty(), workoutsByDay[date].orEmpty(), stepsByDay[date] ?: 0, rest, input.maxHeart,
         )
 
+        // Recovery compares sleep with sleep: the three lowest readings of each night.
+        val sleeping = RestingReadings.asleep(heart, input.nights, zone).mapNotNull { (date, list) ->
+            val lows = list.map { it.value }.filter { it in 35..110 }.sorted()
+            if (lows.size < 3) null else date to lows.take(3).average().roundToInt()
+        }.toMap()
+        val earlierSleeping = sleeping.filterKeys { it < today }.values.toList()
+        val usualSleeping = if (earlierSleeping.size >= 3) median(earlierSleeping) else null
+
         val strain = if (heartByDay[today] == null && stepsByDay[today] == null && workoutsByDay[today] == null) null
         else strain(loadOn(today))
 
@@ -132,9 +142,9 @@ object ScoreMath {
         val usualHrv = if (earlierHrv.size >= 5) median(earlierHrv) else null
 
         val recovery = sleep?.let { slept ->
-            val restingToday = resting[today]
-            val heartPart = if (restingToday != null && usualResting != null) {
-                (70 - (restingToday - usualResting) * 6).coerceIn(0, 100)
+            val restingToday = sleeping[today]
+            val heartPart = if (restingToday != null && usualSleeping != null) {
+                (70 - (restingToday - usualSleeping) * 6).coerceIn(0, 100)
             } else null
             val hrvPart = if (hrvToday != null && usualHrv != null && usualHrv > 0) {
                 (70 + (hrvToday / usualHrv.toDouble() - 1) * 150).roundToInt().coerceIn(0, 100)
@@ -144,7 +154,7 @@ object ScoreMath {
             val parts = listOfNotNull(hrvPart?.let { it to 40 }, heartPart?.let { it to 30 }, slept to 30)
             Recovery(
                 score = (parts.sumOf { it.first * it.second } / parts.sumOf { it.second }.toDouble()).roundToInt(),
-                restingToday = restingToday, restingUsual = usualResting,
+                restingToday = restingToday, restingUsual = usualSleeping,
                 hrvToday = hrvToday, hrvUsual = usualHrv, sleep = slept,
             )
         }

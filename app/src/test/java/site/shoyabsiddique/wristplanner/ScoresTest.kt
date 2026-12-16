@@ -32,7 +32,12 @@ class ScoresTest {
     )
 
     private fun input(heart: List<Sample> = emptyList(), hrv: List<Sample> = emptyList(), night: Night? = goodNight) =
-        ScoreInput(at(today, 12), heart, hrv, emptyList(), emptyList(), night, 8, 190, zone)
+        ScoreInput(at(today, 12), heart, hrv, emptyList(), emptyList(), night, 8, 190, zone, nights)
+
+    /** The same night on each of the last six days. */
+    private val nights = (0L..5L).map { back ->
+        Night(today.minusDays(back), goodNight.segments.map { it.copy(start = it.start.minusDays(back), end = it.end.minusDays(back)) })
+    }
 
     private fun morning(date: LocalDate, bpm: Int) = (0..2).map { Sample(at(date, 2, it * 5), bpm) }
 

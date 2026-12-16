@@ -44,12 +44,13 @@ import site.shoyabsiddique.wristplanner.reminders.localTime
 import site.shoyabsiddique.wristplanner.reminders.millis
 import site.shoyabsiddique.wristplanner.ui.ActivityRings
 import site.shoyabsiddique.wristplanner.ui.AppCard
+import site.shoyabsiddique.wristplanner.ui.BarChart
 import site.shoyabsiddique.wristplanner.ui.BigNumber
-import site.shoyabsiddique.wristplanner.ui.MiniBars
 import site.shoyabsiddique.wristplanner.ui.stamp
 import site.shoyabsiddique.wristplanner.ui.theme.Fit
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 private const val DAY_MS = 86_400_000L
 
@@ -165,8 +166,19 @@ fun MetricDetailScreen(metricName: String, onBack: () -> Unit) {
             if (bars.none { it > 0f }) {
                 Text("No readings in this period yet.", style = MaterialTheme.typography.bodyMedium, color = Fit.Label)
             } else {
-                MiniBars(
+                val name = { i: Int ->
+                    if (span == Span.Day) "%02d:00".format(i)
+                    else localTime(start + i * DAY_MS).format(DateTimeFormatter.ofPattern("EEE, d MMM"))
+                }
+                BarChart(
                     bars, about.color,
+                    read = { i ->
+                        val value = bars[i]
+                        val amount = if (value <= 0f) "No reading" else "%,d %s".format(value.roundToInt(), about.unit).trim()
+                        val time = if (span == Span.Day) "%02d:00–%02d:00".format(i, (i + 1) % 24) else name(i)
+                        "$amount · $time"
+                    },
+                    edge = name, key = span, height = 56.dp, share = 0.42f, corner = null, empty = Color(0xFF3A3A3C),
                     labels = when (span) {
                         Span.Day -> listOf("12A", "6A", "12P", "6P")
                         Span.Week -> (0 until 7 step 2).map { localTime(start + it * DAY_MS).dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase) }

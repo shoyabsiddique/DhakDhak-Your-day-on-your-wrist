@@ -26,12 +26,15 @@ Not a medical device. Not affiliated with Noise or MoYoung.
 - Heart rate, SpO2 and steps, including the watch's own automatic readings
 - Resting heart rate and heart rate zones (Rest, Light, Cardio, Hard, Peak) for today
 - Heart rate variability measured with the phone camera
+- Tap a heart rate, SpO2, variability or steps graph to read the time and value; pinch or double tap to zoom
+- Fitness age and lifestyle age from your awake resting heart rate, activity, sleep and body measurements
 - Vitals against your usual range, a habit journal, optional cycle tracking and a daily timeline
 - Lab results, biological age from blood tests, health records with attached files
 - Backup and restore to a single file (not encrypted)
 
 **Sleep**
 - Nights recorded by the watch: time asleep, stage chart (Awake, REM, Light, Deep), 7 day view and a sleep goal
+- Tap a stage for its times, zoom into the night, and overlay your heart rate on it
 
 **Schedule and rules**
 - Reminders, alarms and habits delivered to the wrist, with plain-language entry

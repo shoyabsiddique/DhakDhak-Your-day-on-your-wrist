@@ -4,7 +4,6 @@ import site.shoyabsiddique.wristplanner.ui.theme.Fit
 import site.shoyabsiddique.wristplanner.ui.BigNumber
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import site.shoyabsiddique.wristplanner.data.Metric
@@ -59,10 +52,15 @@ import site.shoyabsiddique.wristplanner.hrv.Hrv
 import site.shoyabsiddique.wristplanner.reminders.localTime
 import site.shoyabsiddique.wristplanner.reminders.millis
 import site.shoyabsiddique.wristplanner.ui.AppCard
+import site.shoyabsiddique.wristplanner.ui.BarChart
+import site.shoyabsiddique.wristplanner.ui.LineChart
 import site.shoyabsiddique.wristplanner.ui.IconBubble
 import site.shoyabsiddique.wristplanner.ui.stamp
 import site.shoyabsiddique.wristplanner.watch.Watch
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private val chartDay = DateTimeFormatter.ofPattern("EEE, d MMM")
 
 @Composable
 fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: () -> Unit, onGoals: () -> Unit = {}, onSleep: () -> Unit = {}, onDaily: (DailyPage) -> Unit = {}, scroll: ScrollState = rememberScrollState(), onRecords: (RecordPage) -> Unit = {}) {
@@ -146,7 +144,11 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
                 FilledTonalButton(onClick = onMeasureHrv) { Text("Measure") }
             }
             if (variability.size > 1) {
-                LineChart(variability.map { it.value.toFloat() }, Fit.Green)
+                LineChart(
+                    variability.map { it.value.toFloat() }, Fit.Green,
+                    read = { "${variability[it].value} ms · ${stamp(variability[it].at)}" },
+                    edge = { stamp(variability[it].at) }, key = since,
+                )
                 Spacer(Modifier.height(8.dp))
             }
             Text(
@@ -160,7 +162,13 @@ fun HealthScreen(connected: Boolean, onMeasureHrv: () -> Unit, onWeeklyReport: (
             MetricHeader("Steps", latest?.let { "%,d".format(it.value) } ?: "–", latest?.let { stamp(it.at) } ?: "No data", color = Fit.Lavender) {
                 IconBubble(Icons.AutoMirrored.Rounded.DirectionsWalk)
             }
-            if (steps.size > 1) BarChart(steps.map { it.value.toFloat() })
+            if (steps.size > 1) {
+                BarChart(
+                    steps.map { it.value.toFloat() }, MaterialTheme.colorScheme.primary,
+                    read = { "%,d steps · %s".format(steps[it].value, localTime(steps[it].at).format(chartDay)) },
+                    edge = { localTime(steps[it].at).format(chartDay) }, key = since,
+                )
+            }
         }
         DailyTiles(onDaily)
         RecordTiles(onRecords)
@@ -187,7 +195,11 @@ private fun Reading(title: String, metric: Metric, unit: String, samples: List<S
             }
         }
         if (samples.size > 1) {
-            LineChart(samples.map { it.value.toFloat() }, tone)
+            LineChart(
+                samples.map { it.value.toFloat() }, tone,
+                read = { "${samples[it].value}$suffix · ${stamp(samples[it].at)}" },
+                edge = { stamp(samples[it].at) }, key = samples.firstOrNull()?.at,
+            )
             Spacer(Modifier.height(8.dp))
             Text(
                 "Range ${samples.minOf { it.value }}–${samples.maxOf { it.value }}$suffix · ${samples.size} readings",
@@ -209,41 +221,6 @@ private fun MetricHeader(title: String, value: String, note: String, unit: Strin
         trailing()
     }
     Spacer(Modifier.height(12.dp))
-}
-
-@Composable
-private fun LineChart(values: List<Float>, color: Color) {
-    Canvas(Modifier.fillMaxWidth().height(80.dp)) {
-        val min = values.min()
-        val span = (values.max() - min).coerceAtLeast(1f)
-        val step = size.width / (values.size - 1)
-        val inset = 6.dp.toPx()
-        fun point(i: Int) = Offset(i * step, size.height - inset - (values[i] - min) / span * (size.height - 2 * inset))
-        val path = Path().apply {
-            moveTo(point(0).x, point(0).y)
-            for (i in 1 until values.size) lineTo(point(i).x, point(i).y)
-        }
-        drawPath(path, color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-        drawCircle(color, radius = 4.dp.toPx(), center = point(values.lastIndex))
-    }
-}
-
-@Composable
-private fun BarChart(values: List<Float>) {
-    val color = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.fillMaxWidth().height(80.dp)) {
-        val max = values.max().coerceAtLeast(1f)
-        val slot = size.width / values.size
-        values.forEachIndexed { i, value ->
-            val height = value / max * size.height
-            drawRoundRect(
-                color,
-                topLeft = Offset(i * slot + slot * 0.2f, size.height - height),
-                size = Size(slot * 0.6f, height),
-                cornerRadius = CornerRadius(4.dp.toPx()),
-            )
-        }
-    }
 }
 
 @Composable

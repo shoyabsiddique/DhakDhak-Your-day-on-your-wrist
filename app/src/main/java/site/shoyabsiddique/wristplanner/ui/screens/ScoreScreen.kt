@@ -71,6 +71,7 @@ private fun scoresAt(at: Long): Scores {
             steps = Store.samples(Metric.Steps, since).filter { it.at <= at },
             workouts = Store.workouts().filter { it.startedAt in since..at },
             night = Store.nights().firstOrNull { it.date == date },
+            nights = Store.nights().filter { it.date <= date },
             sleepGoalHours = Store.sleepGoal,
             maxHeart = Store.maxHeartRate,
         ),

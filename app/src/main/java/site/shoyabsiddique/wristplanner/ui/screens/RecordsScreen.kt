@@ -70,7 +70,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-enum class RecordPage(val title: String) { Labs("Lab results"), Age("Biological age"), Records("Health records"), Backup("Backup") }
+enum class RecordPage(val title: String) { Labs("Lab results"), Age("Biological age"), Records("Health records"), Backup("Backup"), Body("Fitness and lifestyle age") }
 
 private val fullDay = DateTimeFormatter.ofPattern("d MMM yyyy")
 
@@ -111,6 +111,11 @@ fun RecordTiles(onOpen: (RecordPage) -> Unit) {
             Tile("Records", "Reports and notes", if (documents == 0) "Add" else "$documents saved", Fit.Blue, Modifier.weight(1f)) { onOpen(RecordPage.Records) }
             Tile("Backup", "Save or restore", "Your data", Fit.Lavender, Modifier.weight(1f)) { onOpen(RecordPage.Backup) }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val body = remember(revision) { bodyAges() }
+            Tile("Fitness age", "From heart rate", body.fitness?.let { "%.0f".format(it.age) } ?: "Set up", Fit.Green, Modifier.weight(1f)) { onOpen(RecordPage.Body) }
+            Tile("Lifestyle age", "Steps, sleep, more", body.lifestyle?.let { "%.0f".format(it.age) } ?: "Set up", Fit.Lime, Modifier.weight(1f)) { onOpen(RecordPage.Body) }
+        }
     }
 }
 
@@ -122,6 +127,7 @@ fun RecordsScreen(page: RecordPage, onBack: () -> Unit) {
             RecordPage.Age -> AgePage()
             RecordPage.Records -> DocumentsPage()
             RecordPage.Backup -> BackupPage()
+            RecordPage.Body -> BodyPage()
         }
     }
 }
