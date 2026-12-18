@@ -3,6 +3,9 @@ package site.shoyabsiddique.wristplanner.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +57,7 @@ import site.shoyabsiddique.wristplanner.data.Sample
 import site.shoyabsiddique.wristplanner.data.Store
 import site.shoyabsiddique.wristplanner.health.Night
 import site.shoyabsiddique.wristplanner.health.SleepHeart
+import site.shoyabsiddique.wristplanner.health.SleepStats
 import site.shoyabsiddique.wristplanner.health.Stage
 import site.shoyabsiddique.wristplanner.reminders.localTime
 import site.shoyabsiddique.wristplanner.reminders.millis
@@ -65,6 +69,7 @@ import site.shoyabsiddique.wristplanner.ui.theme.Fit
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
@@ -90,10 +95,17 @@ private fun title(date: LocalDate) = if (date == LocalDate.now()) "Last night" e
 /** The summary tile shared by the Summary and Health tabs. */
 @Composable
 fun SleepCard(revision: Int, onOpen: () -> Unit) {
-    val night = remember(revision) { Store.nights().firstOrNull() }
+    val nights = remember(revision) { Store.nights() }
+    val night = nights.firstOrNull()
     AppCard(modifier = Modifier.clip(MaterialTheme.shapes.extraLarge).clickable(onClick = onOpen), padding = 18) {
         Text("Sleep", style = MaterialTheme.typography.titleMedium)
         Text(night?.let { title(it.date) } ?: "Wear the watch overnight, then sync", style = MaterialTheme.typography.labelMedium, color = Fit.Label)
+        // Offered in the evening, or while a tap is waiting for its night.
+        val evening = LocalTime.now().hour.let { it >= 19 || it < 5 }
+        if (evening || SleepStats.pending(nights, Store.inBedTimes, System.currentTimeMillis()) != null) {
+            Spacer(Modifier.height(10.dp))
+            InBedButton(nights)
+        }
         if (night != null) {
             Spacer(Modifier.height(6.dp))
             BigNumber(duration(night.asleep), "", Color(0xFF64D2FF))
@@ -177,11 +189,6 @@ private fun Hypnogram(night: Night, heart: List<Sample>) {
             hour = hour.plusHours(1)
         }
 
-        // After the hour lines, on the card's colour, so none of them crosses a name.
-        lanes.forEachIndexed { i, stage ->
-            drawText(measurer, "${stage.label}  ", Offset(0f, i * lane + 2.dp.toPx()), small.copy(color = stageColor(stage), background = Fit.Card))
-        }
-
         clipRect {
             var minute = 0
             segments.forEachIndexed { i, segment ->
@@ -226,6 +233,10 @@ private fun Hypnogram(night: Night, heart: List<Sample>) {
                 }
             }
         }
+        // Last, on the card's colour, so neither the hour lines nor the heart line cross a name.
+        lanes.forEachIndexed { i, stage ->
+            drawText(measurer, "${stage.label}  ", Offset(0f, i * lane + 2.dp.toPx()), small.copy(color = stageColor(stage), background = Fit.Card))
+        }
         if (heart.isNotEmpty()) {
             listOf(highest to 0f, lowest to size.height - axis - 16.dp.toPx()).forEach { (value, top) ->
                 val label = measurer.measure("$value bpm", small.copy(color = Fit.Red, background = Fit.Card))
@@ -254,6 +265,14 @@ fun SleepScreen(onBack: () -> Unit) {
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Sleep", style = MaterialTheme.typography.displayLarge, color = Color.White)
+            AppCard(padding = 18) {
+                Text("Bedtime", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Tap when you get into bed. The watch cannot see that moment, so this is how we measure how long it takes you to fall asleep.",
+                    style = MaterialTheme.typography.labelMedium, color = Fit.Label, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
+                InBedButton(nights)
+            }
             if (night == null) {
                 AppCard(padding = 18) { Text("No sleep recorded yet. Wear the watch overnight, then sync.", color = Fit.Label) }
                 return@Column
@@ -284,14 +303,60 @@ fun SleepScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Hypnogram(night, shown)
             }
+            val inBed = SleepStats.inBedFor(night, remember(revision) { Store.inBedTimes })
+            val summary = SleepStats.summary(night, inBed)
+            val score = SleepStats.score(night, summary, goal)
+            AppCard(padding = 18) {
+                Text("Sleep score", style = MaterialTheme.typography.labelMedium, color = Fit.Label)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    BigNumber(score.total.toString(), "", Color(0xFF64D2FF), size = 40)
+                    Text(score.label, Modifier.padding(start = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium, color = Fit.Label)
+                }
+                score.parts.forEach { part ->
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(part.name, Modifier.width(112.dp), style = MaterialTheme.typography.bodyMedium)
+                        Box(Modifier.weight(1f).height(8.dp).clip(CircleShape).background(Fit.Raised)) {
+                            Box(Modifier.fillMaxWidth(part.points / part.max.toFloat()).fillMaxHeight().background(Color(0xFF64D2FF), CircleShape))
+                        }
+                        Text("${part.points}/${part.max}", Modifier.width(54.dp), style = MaterialTheme.typography.labelSmall, color = Fit.Label, textAlign = TextAlign.End)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SleepStat("Efficiency", "${summary.efficiency}%")
+                    SleepStat("Wake-ups", summary.fullAwakenings.toString())
+                    SleepStat("Restless", summary.restlessMoments.toString())
+                    SleepStat("To fall asleep", summary.minutesToSleep?.let { "${it}m" } ?: "–")
+                }
+                if (summary.minutesToSleep == null) {
+                    Text(
+                        "Tap I'm in bed before you sleep to include how long you took to fall asleep.",
+                        style = MaterialTheme.typography.labelSmall, color = Fit.Label, modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+                Text(
+                    "Our own score: sleep time against your goal, deep and REM, long wake-ups, restlessness and falling asleep. A wake-up is a break over 5 minutes.",
+                    style = MaterialTheme.typography.labelSmall, color = Fit.Label, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             AppCard(padding = 18) {
                 Text("Stages", style = MaterialTheme.typography.titleMedium)
+                if (nights.count { it.date < night.date } >= 3) {
+                    Text("Changes are against your average over earlier nights.", style = MaterialTheme.typography.labelSmall, color = Fit.Label)
+                }
                 val whole = night.segments.sumOf { it.minutes }.coerceAtLeast(1)
                 lanes.forEach { stage ->
                     val minutes = night.minutes(stage)
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).background(stageColor(stage), CircleShape))
                         Text(stage.label, Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                        SleepStats.usual(nights, night) { it.minutes(stage) }?.let { usual ->
+                            val change = minutes - usual
+                            Text(
+                                "${if (change >= 0) "+" else "−"}${kotlin.math.abs(change)}m",
+                                Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelSmall, color = Fit.Label,
+                            )
+                        }
                         // With the overlay on, each stage also gets the heart rate it averaged.
                         val beats = night.segments.filter { it.stage == stage }
                             .flatMap { s -> shown.filter { it.at >= s.start.millis() && it.at < s.end.millis() } }
@@ -300,11 +365,88 @@ fun SleepScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            ScheduleCard(nights, night.date) { chosen = it.toEpochDay() }
             WeekCard(nights, night.date, goal) { chosen = it.toEpochDay() }
             Text(
                 "The watch estimates sleep from movement and heart rate. Treat the stages as a guide, not a measurement.",
                 style = MaterialTheme.typography.labelMedium, color = Fit.Label,
             )
+        }
+    }
+}
+
+/** The button that records when the wearer got into bed; while a tap waits for its night it offers to undo. */
+@Composable
+private fun InBedButton(nights: List<Night>) {
+    val revision by Store.revision.collectAsState()
+    val pending = remember(revision, nights) { SleepStats.pending(nights, Store.inBedTimes, System.currentTimeMillis()) }
+    Text(
+        if (pending != null) "In bed since ${at(localTime(pending))} · tap to undo" else "I'm in bed",
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Fit.Raised)
+            .clickable { Store.inBedTimes = if (pending != null) Store.inBedTimes.dropLast(1) else Store.inBedTimes + System.currentTimeMillis() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelLarge, color = if (pending != null) Fit.Lime else Color.White,
+    )
+}
+
+@Composable
+private fun SleepStat(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Fit.Label)
+        Text(value, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** When each of the last seven nights began and ended. Tap a row to see that night. */
+@Composable
+private fun ScheduleCard(nights: List<Night>, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
+    val week = nights.take(7).sortedBy { it.date }
+    val beds = week.map { SleepStats.eveningMinute(it.bedtime) }
+    val wakes = week.map { SleepStats.eveningMinute(it.wake) }
+    // Short pieces of sleep are drawn but do not count towards what is usual.
+    val fullBeds = week.filter { SleepStats.isFullNight(it) }.map { SleepStats.eveningMinute(it.bedtime) }
+    val fullWakes = week.filter { SleepStats.isFullNight(it) }.map { SleepStats.eveningMinute(it.wake) }
+    fun clockOf(eveningMinute: Int) = "%02d:%02d".format((eveningMinute + 18 * 60) % 1440 / 60, eveningMinute % 60)
+    val low = (beds.min() / 60) * 60
+    val high = maxOf(((wakes.max() + 59) / 60) * 60, low + 6 * 60)
+    val rowHeight = 26.dp
+    val measurer = rememberTextMeasurer()
+    val small = MaterialTheme.typography.labelSmall
+    AppCard(padding = 18) {
+        Text("Schedule", style = MaterialTheme.typography.titleMedium)
+        val bedSpread = SleepStats.spread(fullBeds)
+        val wakeSpread = SleepStats.spread(fullWakes)
+        Text(
+            if (bedSpread == null || wakeSpread == null) "Needs three nights"
+            else "Usually asleep ${clockOf(fullBeds.average().toInt())}, up ${clockOf(fullWakes.average().toInt())}. Bedtime varies by ±${bedSpread}m, wake time by ±${wakeSpread}m.",
+            style = MaterialTheme.typography.labelMedium, color = Fit.Label,
+        )
+        Canvas(
+            Modifier.fillMaxWidth().padding(top = 12.dp).height(rowHeight * week.size + 18.dp)
+                .pointerInput(week) { detectTapGestures { at -> week.getOrNull((at.y / rowHeight.toPx()).toInt())?.let { onSelect(it.date) } } },
+        ) {
+            val gutter = 34.dp.toPx()
+            val row = rowHeight.toPx()
+            fun x(minute: Int) = gutter + (minute - low) / (high - low).toFloat() * (size.width - gutter)
+            var hour = low
+            while (hour <= high) {
+                if ((hour / 60) % 2 == 0) {
+                    drawLine(Color.White.copy(alpha = 0.08f), Offset(x(hour), 0f), Offset(x(hour), row * week.size), 1.dp.toPx())
+                    val label = measurer.measure(clockOf(hour).take(2) + ":00", small.copy(color = Fit.Label))
+                    drawText(label, topLeft = Offset((x(hour) - label.size.width / 2f).coerceIn(gutter - 8.dp.toPx(), size.width - label.size.width), row * week.size + 2.dp.toPx()))
+                }
+                hour += 60
+            }
+            week.forEachIndexed { i, night ->
+                val mine = night.date == selected
+                drawText(measurer, night.date.dayOfWeek.name.take(3).lowercase().replaceFirstChar(Char::uppercase), Offset(0f, i * row + 4.dp.toPx()), small.copy(color = if (mine) Fit.Lime else Fit.Label))
+                val left = x(SleepStats.eveningMinute(night.bedtime))
+                val right = x(SleepStats.eveningMinute(night.wake))
+                drawRoundRect(
+                    if (mine) Fit.Lime else Color(0xFF0A84FF),
+                    Offset(left, i * row + 5.dp.toPx()), Size((right - left).coerceAtLeast(4.dp.toPx()), row - 10.dp.toPx()), CornerRadius(6.dp.toPx()),
+                )
+            }
         }
     }
 }

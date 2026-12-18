@@ -35,6 +35,8 @@ Not a medical device. Not affiliated with Noise or MoYoung.
 **Sleep**
 - Nights recorded by the watch: time asleep, stage chart (Awake, REM, Light, Deep), 7 day view and a sleep goal
 - Tap a stage for its times, zoom into the night, and overlay your heart rate on it
+- Sleep score, efficiency, wake-ups, a weekly schedule chart and each stage against your usual
+- An I'm in bed button, so the time it takes to fall asleep can be measured
 
 **Schedule and rules**
 - Reminders, alarms and habits delivered to the wrist, with plain-language entry

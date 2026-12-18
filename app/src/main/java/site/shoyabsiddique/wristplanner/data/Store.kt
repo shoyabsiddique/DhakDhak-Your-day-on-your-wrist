@@ -553,6 +553,11 @@ object Store {
         get() = prefs.getInt("readingGoal", 12)
         set(value) = edit { putInt("readingGoal", value) }
 
+    /** When the wearer said they got into bed, newest last. The watch cannot see this moment. */
+    var inBedTimes: List<Long>
+        get() = (prefs.getString("inBed", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }
+        set(value) = edit { putString("inBed", value.takeLast(120).joinToString(",")) }
+
     /** Whether the sleep chart draws heart rate over the stages. */
     var sleepHeart: Boolean
         get() = prefs.getBoolean("sleepHeart", false)
