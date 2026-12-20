@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import site.shoyabsiddique.wristplanner.data.Metric
 import site.shoyabsiddique.wristplanner.data.Sample
 import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.rules.CustomRules
+import site.shoyabsiddique.wristplanner.rules.When
 import site.shoyabsiddique.wristplanner.health.Night
 import site.shoyabsiddique.wristplanner.health.SleepHeart
 import site.shoyabsiddique.wristplanner.health.SleepStats
@@ -383,7 +385,10 @@ private fun InBedButton(nights: List<Night>) {
     Text(
         if (pending != null) "In bed since ${at(localTime(pending))} · tap to undo" else "I'm in bed",
         modifier = Modifier.clip(RoundedCornerShape(50)).background(Fit.Raised)
-            .clickable { Store.inBedTimes = if (pending != null) Store.inBedTimes.dropLast(1) else Store.inBedTimes + System.currentTimeMillis() }
+            .clickable {
+                Store.inBedTimes = if (pending != null) Store.inBedTimes.dropLast(1) else Store.inBedTimes + System.currentTimeMillis()
+                if (pending == null) CustomRules.fire(When.InBed)
+            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         style = MaterialTheme.typography.labelLarge, color = if (pending != null) Fit.Lime else Color.White,
     )

@@ -38,6 +38,13 @@ Not a medical device. Not affiliated with Noise or MoYoung.
 - Sleep score, efficiency, wake-ups, a weekly schedule chart and each stage against your usual
 - An I'm in bed button, so the time it takes to fall asleep can be measured
 
+**Meetings and calls**
+- A heads-up before a meeting, a warning when another follows, a morning agenda and caller names on the watch
+
+**Custom rules**
+- When a watch button, reading, night, workout, reminder or time comes up, run steps: call your own API, show the reply on the watch, ring, notify, toggle the torch
+- Conditions, a Test now button and a run history; keys are stored encrypted on the phone
+
 **Schedule and rules**
 - Reminders, alarms and habits delivered to the wrist, with plain-language entry
 - Time and next alarm restored when the watch reconnects

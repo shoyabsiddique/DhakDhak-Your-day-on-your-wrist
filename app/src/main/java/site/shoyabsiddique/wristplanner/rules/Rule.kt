@@ -24,10 +24,14 @@ enum class Trigger(
     OneTimeCode("A one-time code arrives", listOf(Action.ShowOnWatch)),
     Sitting("I have been sitting", listOf(Action.ShowOnWatch, Action.RingWatch), "60", listOf("30", "60", "90", "120"), " min"),
     MeetingEnded("A long meeting ends", listOf(Action.MeasureHeart), "60", listOf("30", "45", "60", "90"), " min"),
+    MeetingSoon("A meeting is about to start", listOf(Action.ShowOnWatch, Action.RingWatch), "5", listOf("1", "5", "10", "15"), " min"),
+    MorningAgenda("It is time for my morning agenda", listOf(Action.ShowOnWatch, Action.RingWatch), "08:00", listOf("07:00", "08:00", "09:00", "10:00")),
+    NextMeeting("A meeting is ending and another follows", listOf(Action.ShowOnWatch, Action.RingWatch), "5", listOf("2", "5", "10"), " min"),
+    IncomingCall("Someone calls me", listOf(Action.ShowOnWatch, Action.RingWatch)),
     ;
 
-    val needsNotificationAccess get() = this == PhoneAlarm || this == VipMessage || this == OneTimeCode
-    val needsCalendar get() = this == MeetingEnded
+    val needsNotificationAccess get() = this == PhoneAlarm || this == VipMessage || this == OneTimeCode || this == IncomingCall
+    val needsCalendar get() = this == MeetingEnded || this == MeetingSoon || this == MorningAgenda || this == NextMeeting
 }
 
 /** There is at most one rule for each trigger. [value] is a number, or names for [Trigger.VipMessage]. */
@@ -49,6 +53,10 @@ data class Rule(
             Trigger.OneTimeCode -> "When a one-time code arrives"
             Trigger.Sitting -> "When I have sat for $number min"
             Trigger.MeetingEnded -> "When a meeting of $number min or more ends"
+            Trigger.MeetingSoon -> "When a meeting starts in $number min"
+            Trigger.MorningAgenda -> "At $value each day, with today's meetings"
+            Trigger.NextMeeting -> "When a meeting has $number min left and another follows"
+            Trigger.IncomingCall -> "When someone calls me"
         }
         val then = when (action) {
             Action.RingWatch -> "ring the watch"

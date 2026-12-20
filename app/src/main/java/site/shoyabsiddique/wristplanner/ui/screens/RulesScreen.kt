@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.BluetoothDisabled
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Password
@@ -64,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.rules.CustomRule
+import site.shoyabsiddique.wristplanner.rules.CustomRules
 import site.shoyabsiddique.wristplanner.rules.NotificationWatcher
 import site.shoyabsiddique.wristplanner.rules.Rule
 import site.shoyabsiddique.wristplanner.rules.Rules
@@ -81,6 +84,10 @@ private fun Trigger.icon(): ImageVector = when (this) {
     Trigger.OneTimeCode -> Icons.Rounded.Password
     Trigger.Sitting -> Icons.AutoMirrored.Rounded.DirectionsWalk
     Trigger.MeetingEnded -> Icons.Rounded.Event
+    Trigger.MeetingSoon -> Icons.Rounded.Event
+    Trigger.MorningAgenda -> Icons.Rounded.Event
+    Trigger.NextMeeting -> Icons.Rounded.Event
+    Trigger.IncomingCall -> Icons.Rounded.Call
 }
 
 private val SuggestedChips = listOf(
@@ -88,6 +95,10 @@ private val SuggestedChips = listOf(
     Trigger.OneTimeCode to "One-time codes",
     Trigger.Sitting to "Sitting nudge",
     Trigger.MeetingEnded to "Heart check after meetings",
+    Trigger.MeetingSoon to "Meeting heads-up",
+    Trigger.MorningAgenda to "Morning agenda",
+    Trigger.NextMeeting to "Next meeting warning",
+    Trigger.IncomingCall to "Incoming calls",
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -120,7 +131,7 @@ fun RulesScreen() {
             text = {
                 Text(
                     "For this rule, DhakDhak reads incoming notifications to find one-time codes, " +
-                        "messages from the people you name and your alarm. A match is sent to your watch. " +
+                        "messages from the people you name, callers and your alarm. A match is sent to your watch. " +
                         "Notification text is not saved on the phone or sent anywhere else.",
                 )
             },
@@ -134,12 +145,25 @@ fun RulesScreen() {
         )
     }
     var calendar by remember(returns) { mutableStateOf(Rules.mayReadCalendar(context)) }
-    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { calendar = it }
+    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        calendar = it
+        Rules.plan()
+    }
 
     fun edit(rule: Rule) {
         trigger = rule.trigger
         action = rule.action
         value = rule.value
+    }
+
+    // The custom rule being edited, which takes over the page.
+    var custom by remember { mutableStateOf<CustomRule?>(null) }
+    custom?.let { open ->
+        CustomRuleEditor(open) {
+            if (CustomRules.all().none { it.id == open.id }) CustomRules.remove(open.id)
+            custom = null
+        }
+        return
     }
 
     Column(
@@ -224,6 +248,7 @@ fun RulesScreen() {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (existing == null) "Add rule" else "Save rule") }
         }
+        CustomRuleList { custom = it }
         Text(
             "Rules run while the watch is connected. Message text and codes go to the watch and are not saved.",
             style = MaterialTheme.typography.labelMedium,
@@ -233,7 +258,7 @@ fun RulesScreen() {
 }
 
 @Composable
-private fun Picker(step: String, selected: String, options: List<String>, onSelect: (Int) -> Unit) {
+internal fun Picker(step: String, selected: String, options: List<String>, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Text(step, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(4.dp))

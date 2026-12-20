@@ -15,6 +15,8 @@ import site.shoyabsiddique.wristplanner.watch.Watch
 import java.time.LocalDate
 import java.time.LocalTime
 
+private val ANSWER = Regex("answer|accept", RegexOption.IGNORE_CASE)
+
 /**
  * Looks at incoming notifications for the rules that need them. Their text goes to the
  * watch only: it is never saved on the phone or written to a log.
@@ -31,6 +33,8 @@ class NotificationWatcher : NotificationListenerService() {
         if (posted.packageName == packageName) return
         val notification = posted.notification
         if (notification.category == Notification.CATEGORY_ALARM) return alarm()
+        // Calls are ongoing notifications, so they are looked at before those are passed over.
+        if (notification.category == Notification.CATEGORY_CALL) return call(posted)
         val flags = Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY
         if (notification.flags and flags != 0) return
         val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -46,6 +50,27 @@ class NotificationWatcher : NotificationListenerService() {
         }.take(100)
         if (sent.put("${posted.key} $text".hashCode(), Unit) != null) return
         scope.launch { Watch.deliver(message, urgent = code == null && vip?.action == Action.RingWatch) }
+    }
+
+    /** Calls already announced, by notification, until that notification goes away. */
+    private val ringing = mutableSetOf<String>()
+
+    private fun call(posted: StatusBarNotification) {
+        val rule = Rules.active(Trigger.IncomingCall) ?: return
+        val notification = posted.notification
+        // 1 is Android's "incoming"; older apps only show it by offering to answer or taking the screen.
+        val type = notification.extras.getInt("android.callType", 0)
+        val incoming = type == 1 || type == 0 && (
+            notification.fullScreenIntent != null ||
+                notification.actions.orEmpty().any { ANSWER.containsMatchIn(it.title ?: "") }
+            )
+        if (!incoming || !ringing.add(posted.key)) return
+        val caller = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        scope.launch { Watch.deliver("Call: ${caller.ifBlank { "Unknown" }}".take(100), urgent = rule.action == Action.RingWatch) }
+    }
+
+    override fun onNotificationRemoved(gone: StatusBarNotification) {
+        ringing.remove(gone.key)
     }
 
     private fun alarm() {

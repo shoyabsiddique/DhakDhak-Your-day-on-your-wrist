@@ -1,9 +1,10 @@
 # DhakDhak privacy policy
 
-Last updated: 10 December 2026
+Last updated: 20 December 2026
 
 DhakDhak is made by Shoyab Siddique. It keeps your data on your phone. It has no account, no
-ads and no analytics, and it does not ask for internet access.
+ads and no analytics. It has internet access only so that custom rules you write can call the
+addresses you give them. With no such rule, it sends nothing over the internet.
 
 ## What the app handles
 
@@ -13,21 +14,25 @@ ads and no analytics, and it does not ask for internet access.
 | Heart rate variability measured with the phone camera | To show your readings. Camera pictures are not saved |
 | Reminders, workouts, goals and rules you enter | To run them on your phone and watch |
 | Your watch's name and Bluetooth address | To reconnect to it |
-| Notification titles and text, only if you allow notification access | To pass one-time codes and messages from people you name to your watch, and to react to your alarm. Not saved or logged |
+| Notification titles and text, only if you allow notification access | To pass one-time codes, messages from people you name and callers' names to your watch, and to react to your alarm. Not saved or logged |
 | Calendar events, only if you allow calendar access | To run your calendar rules on the watch |
+| Addresses, keys and text in custom rules | To make the requests you set up. Stored encrypted and left out of backups |
 
 ## Where it goes
 
 Data stays in the app's private storage and travels over Bluetooth to your own watch. The
 developer receives none of it. It leaves your phone only if you export a report as a PDF and
-share that file yourself. The app's data is excluded from Android cloud backup.
+share that file yourself, or through a custom rule you create. A custom rule sends only what you
+write into its request, which can include heart rate, steps, sleep score and hours, watch battery
+and the time, to the address you choose. That service's own privacy policy then applies.
+Notification text and one-time codes are never available to custom rules. The app's data is excluded from Android cloud backup.
 
 ## Permissions
 
 Bluetooth connects to the watch (Android 11 and older also require location permission to
 search for it; your location is not read or stored). Camera is used for variability readings.
 Notifications, exact alarms and background running deliver reminders on time. Calendar and
-notification access are optional.
+notification access are optional. Internet is used only by custom rules.
 
 ## Keeping and deleting
 

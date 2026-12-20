@@ -29,6 +29,8 @@ import site.shoyabsiddique.wristplanner.health.Sleep
 import site.shoyabsiddique.wristplanner.workout.WorkoutProtocol
 import site.shoyabsiddique.wristplanner.reminders.Kind
 import site.shoyabsiddique.wristplanner.reminders.millis
+import site.shoyabsiddique.wristplanner.rules.CustomRules
+import site.shoyabsiddique.wristplanner.rules.When
 import site.shoyabsiddique.wristplanner.rules.Rules
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -64,6 +66,7 @@ object Watch {
             restore()
             sync()
         }
+        CustomRules.init(app)
         scope.launch { client.replies.collect { Protocol.parse(it)?.let(::onReply) } }
         Rules.start(app, scope)
     }
@@ -101,6 +104,7 @@ object Watch {
         Store.lastSync = System.currentTimeMillis()
         // On its own, because a rule may ring the watch and wait.
         scope.launch { Rules.afterSync() }
+        scope.launch { CustomRules.afterSync() }
     }
 
     /** Copies in the heart rate readings the watch takes on its own, without its screen. */
@@ -264,8 +268,14 @@ object Watch {
             val value = answer.await()
                 ?: client.liveHeartRate.value.takeIf { metric == Metric.HeartRate && it in range }
             client.send(Protocol.measure(command, start = false))
-            if (value != null) Store.record(metric, value)
-            else problem.value = "No reading. Wear the watch snugly and keep still."
+            if (value != null) {
+                Store.record(metric, value)
+                // On its own, so a rule that asked for this reading does not wait on itself.
+                scope.launch {
+                    if (metric == Metric.HeartRate) CustomRules.heartReading(value, System.currentTimeMillis())
+                    else CustomRules.oxygenReading(value)
+                }
+            } else problem.value = "No reading. Wear the watch snugly and keep still."
         } finally {
             measuring.value = null
         }
@@ -275,8 +285,9 @@ object Watch {
         val value = reply.payload.firstOrNull() ?: return
         val audio = context.getSystemService(AudioManager::class.java)
         when (reply.command) {
-            Protocol.CMD_FIND_PHONE -> if (value == 0) startRinging() else stopRinging()
-            Protocol.CMD_MEDIA -> when (value) {
+            // A rule on this button takes the place of the phone ringing.
+            Protocol.CMD_FIND_PHONE -> if (value != 0) stopRinging() else if (!CustomRules.fire(When.FindPhone)) startRinging()
+            Protocol.CMD_MEDIA -> if (!remote(value)) when (value) {
                 Protocol.MEDIA_PREVIOUS -> press(audio, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 Protocol.MEDIA_NEXT -> press(audio, KeyEvent.KEYCODE_MEDIA_NEXT)
                 Protocol.MEDIA_PLAY_PAUSE -> press(audio, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
@@ -288,6 +299,17 @@ object Watch {
                 }
             }
         }
+    }
+
+    /** True when the button ran a rule instead of controlling music. */
+    private fun remote(button: Int): Boolean {
+        val on = when (button) {
+            Protocol.MEDIA_NEXT -> When.RemoteNext
+            Protocol.MEDIA_PREVIOUS -> When.RemotePrevious
+            Protocol.MEDIA_PLAY_PAUSE -> When.RemotePlay
+            else -> return false
+        }
+        return CustomRules.remoteMode && CustomRules.fire(on)
     }
 
     private suspend fun sendVolume() {

@@ -553,6 +553,11 @@ object Store {
         get() = prefs.getInt("readingGoal", 12)
         set(value) = edit { putInt("readingGoal", value) }
 
+    /** Meeting occurrences the watch has already been told about. */
+    var meetingsTold: Set<String>
+        get() = prefs.getStringSet("meetingsTold", null)?.toSet().orEmpty()
+        set(value) = edit { putStringSet("meetingsTold", value) }
+
     /** When the wearer said they got into bed, newest last. The watch cannot see this moment. */
     var inBedTimes: List<Long>
         get() = (prefs.getString("inBed", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }

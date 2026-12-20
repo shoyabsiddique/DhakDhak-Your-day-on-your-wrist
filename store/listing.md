@@ -22,7 +22,7 @@ See how you are doing
 - Home screen widgets and a PDF report
 
 Private by design
-No account, no ads, no internet access. Your data stays on your phone.
+No account, no ads, no analytics. Your data stays on your phone. Internet is used only by custom rules you create, to the addresses you give them.
 
 Works with: smartwatches that use the MoYoung Bluetooth protocol. Built and tested with a Noise
 watch; other models may not support every feature.

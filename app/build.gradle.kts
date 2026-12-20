@@ -72,4 +72,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.icons)
     testImplementation(libs.junit)
+    // The Android one is only a stub on the computer that runs the tests.
+    testImplementation("org.json:json:20240303")
 }

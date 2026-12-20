@@ -11,9 +11,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.database.ContentObserver
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.CalendarContract
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +33,9 @@ import site.shoyabsiddique.wristplanner.R
 import site.shoyabsiddique.wristplanner.data.Store
 import site.shoyabsiddique.wristplanner.reminders.Reminder
 import site.shoyabsiddique.wristplanner.reminders.Scheduler
+import site.shoyabsiddique.wristplanner.rules.CustomRules
+import site.shoyabsiddique.wristplanner.rules.Rules
+import site.shoyabsiddique.wristplanner.rules.When
 
 /** Keeps the watch link alive while the app is closed, and delivers due reminders. */
 class WatchService : Service() {
@@ -43,6 +50,19 @@ class WatchService : Service() {
         }
     }
 
+    /** A meeting added or moved gets its notice without waiting for the next sync. */
+    private val calendar = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            scope.launch { Rules.plan() }
+        }
+    }
+
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            CustomRules.fire(When.Charger)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -54,6 +74,10 @@ class WatchService : Service() {
             .build()
         startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         registerReceiver(bluetooth, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
+        registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED))
+        if (Rules.mayReadCalendar(this)) {
+            contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, calendar)
+        }
         scope.launch {
             while (true) {
                 delay(15 * 60_000L)
@@ -88,6 +112,8 @@ class WatchService : Service() {
 
     override fun onDestroy() {
         unregisterReceiver(bluetooth)
+        unregisterReceiver(power)
+        contentResolver.unregisterContentObserver(calendar)
         scope.cancel()
         Watch.client.disconnect()
         super.onDestroy()

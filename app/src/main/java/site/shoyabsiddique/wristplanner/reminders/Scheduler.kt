@@ -14,6 +14,8 @@ import site.shoyabsiddique.wristplanner.MainActivity
 import site.shoyabsiddique.wristplanner.R
 import site.shoyabsiddique.wristplanner.data.Mark
 import site.shoyabsiddique.wristplanner.data.Store
+import site.shoyabsiddique.wristplanner.rules.CustomRules
+import site.shoyabsiddique.wristplanner.rules.When
 import site.shoyabsiddique.wristplanner.watch.Watch
 import site.shoyabsiddique.wristplanner.watch.WatchService
 import java.time.Instant
@@ -61,6 +63,7 @@ object Scheduler {
         Store.mark(Mark(entry.reminder.id, entry.at, status, until))
         context.getSystemService(NotificationManager::class.java).cancel(entry.reminder.id.toInt())
         schedule(context)
+        if (status == "done") CustomRules.fire(When.ReminderDone)
     }
 
     /** Call after reminders change, so a time that has already passed does not fire now. */
