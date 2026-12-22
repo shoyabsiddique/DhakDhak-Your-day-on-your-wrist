@@ -47,4 +47,7 @@ jobs:
           VERSION: 0.2.${{ github.run_number }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "dhakdhak-$VERSION.apk"
+          # What changed, when there is a changelog for this version code.
+          LOG="fastlane/metadata/android/en-US/changelogs/$(( ${{ github.run_number }} + 1 )).txt"
+          if [ -f "$LOG" ]; then NOTE="$(cat "$LOG")"$'\n\n'"$NOTE"; fi
           gh release create "v$VERSION" "dhakdhak-$VERSION.apk"             --target "$GITHUB_SHA" --title "DhakDhak $VERSION" --notes "$NOTE" --generate-notes

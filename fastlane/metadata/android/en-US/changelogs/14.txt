@@ -1,0 +1,5 @@
+New: watch assistant, for watches with a mic and speaker.
+• Press the watch's assistant button and ask about meetings, sleep, heart rate, steps or battery, set a reminder, or run a rule
+• Optional AI answers from a model on your phone (Qwen3, Gemma 4) or Gemini with your own key
+• AI questions ring your watch: answer, listen, then keep talking. It replies when you pause. Say "bye" to end
+• Off by default: turn it on in watch settings

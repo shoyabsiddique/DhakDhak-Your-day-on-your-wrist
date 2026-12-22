@@ -1,5 +1,6 @@
 package site.shoyabsiddique.wristplanner.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhonelinkRing
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -33,7 +36,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +60,11 @@ fun WatchSettingsScreen(watch: WatchStatus, onBack: () -> Unit, onShowSetup: () 
     val alarms = remember(revision) { Store.restoreAlarms }
     val phoneToo = remember(revision) { Store.phoneToo }
     val colors = MaterialTheme.colorScheme
+    var assistant by rememberSaveable { mutableStateOf(false) }
+    if (assistant) {
+        AssistantScreen { assistant = false }
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -95,6 +106,17 @@ fun WatchSettingsScreen(watch: WatchStatus, onBack: () -> Unit, onShowSetup: () 
                     }
                 }
                 TextButton(onClick = onShowSetup) { Text("Change watch or permissions") }
+            }
+
+            AppCard(Modifier.clickable { assistant = true }, shape = MaterialTheme.shapes.large) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBubble(Icons.Rounded.Mic)
+                    Column(Modifier.weight(1f)) {
+                        Text("Watch assistant", style = MaterialTheme.typography.titleMedium)
+                        Text("Ask by voice from your wrist", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
+                }
             }
 
             AppCard(shape = MaterialTheme.shapes.large) {

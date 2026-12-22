@@ -1,6 +1,7 @@
 package site.shoyabsiddique.wristplanner
 
 import android.app.Application
+import site.shoyabsiddique.wristplanner.assistant.Ai
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import site.shoyabsiddique.wristplanner.data.Store
@@ -17,6 +18,7 @@ class App : Application() {
         Store.init(this)
         Watch.init(this)
         Widgets.init(this)
+        Ai.start(this)
         getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH),

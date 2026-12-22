@@ -134,6 +134,11 @@ object CustomRules {
         } ?: false
     }
 
+    /** Runs a rule asked for by name, whatever its trigger. */
+    fun start(rule: CustomRule) {
+        scope.launch { run(rule, test = false) }
+    }
+
     /** Runs a rule's steps in order, stopping at the first that fails. A [test] ignores conditions. */
     suspend fun run(rule: CustomRule, test: Boolean) {
         synchronized(running) { if (!running.add(rule.id)) return }

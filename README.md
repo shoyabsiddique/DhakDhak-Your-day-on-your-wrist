@@ -41,6 +41,11 @@ Not a medical device. Not affiliated with Noise or MoYoung.
 **Meetings and calls**
 - A heads-up before a meeting, a warning when another follows, a morning agenda and caller names on the watch
 
+**Watch assistant** (watches with a mic and speaker)
+- Press the watch's assistant button and ask about meetings, sleep, heart rate or steps, set a reminder, or run a rule by name
+- Optional AI answers for anything else, from a model on your phone or from Gemini with your own key
+- An AI question rings the watch: answer it and keep talking, turn by turn, until you say "bye" or hang up (Android 13 or later)
+
 **Custom rules**
 - When a watch button, reading, night, workout, reminder or time comes up, run steps: call your own API, show the reply on the watch, ring, notify, toggle the torch
 - Conditions, a Test now button and a run history; keys are stored encrypted on the phone

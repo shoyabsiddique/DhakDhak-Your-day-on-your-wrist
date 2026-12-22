@@ -41,7 +41,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with this computer's debug key so it installs over the test build and
             // keeps its data. A store release would need a key of its own.
             signingConfig = signingConfigs.getByName("debug")
@@ -52,6 +52,11 @@ android {
             signingConfig = signingConfigs.findByName("upload")
             matchingFallbacks += "release"
         }
+    }
+
+    // Models run on phones only; the emulator's copy of the library would only add size.
+    packaging {
+        jniLibs.excludes += "lib/x86_64/liblitertlm_jni.so"
     }
 
     buildFeatures {
@@ -71,6 +76,8 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.icons)
+    // Runs the assistant's models on the phone.
+    implementation(libs.litertlm)
     testImplementation(libs.junit)
     // The Android one is only a stub on the computer that runs the tests.
     testImplementation("org.json:json:20240303")

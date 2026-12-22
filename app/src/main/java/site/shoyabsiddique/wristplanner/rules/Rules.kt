@@ -229,7 +229,7 @@ object Rules {
     }
 
     /** Timed events between [from] and [to] that have not been declined or cancelled. */
-    private fun meetings(from: Long, to: Long): List<Meeting> {
+    fun meetings(from: Long, to: Long): List<Meeting> {
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from)
             ContentUris.appendId(it, to)
